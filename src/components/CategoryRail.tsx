@@ -40,7 +40,7 @@ export function CategoryRail({
           {!selectedId ? <View style={[styles.indicator, { backgroundColor: theme.text }]} /> : null}
         </Pressable>
 
-        {categories.slice(0, 12).map((category) => {
+        {categories.map((category) => {
           const selected = category.id === selectedId;
           return (
             <Pressable key={category.id} onPress={() => onSelect(category)} style={styles.tab}>

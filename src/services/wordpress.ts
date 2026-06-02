@@ -18,7 +18,7 @@ export function fetchPost(id: number) {
   return getJson<WpPost>(`/posts/${id}?_embed=1`);
 }
 
-export function fetchCategories(limit = 40) {
+export function fetchCategories(limit = 100) {
   return getJson<WpCategory[]>(`/categories?per_page=${limit}`);
 }
 

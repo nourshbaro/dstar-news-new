@@ -1,6 +1,5 @@
 import { SerifText } from "@/components/Themed";
 import { AppTheme, ThemeName } from "@/constants/theme";
-import { Image } from "expo-image";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 const PRIVACY_URL = "https://dstar.news/privacy-policy/";
@@ -27,7 +26,7 @@ export function ProfileScreen({
 
   return (
     <View>
-      <View style={[styles.hero, { backgroundColor: theme.panel, borderColor: theme.line }]}>
+      {/* <View style={[styles.hero, { backgroundColor: theme.panel, borderColor: theme.line }]}>
         <Text style={[styles.eyebrow, { color: theme.accent }]}>myDST</Text>
         <Image
           accessibilityLabel="The Digital Star News"
@@ -38,7 +37,7 @@ export function ProfileScreen({
         <Text style={[styles.copy, { color: theme.muted }]}>
           Manage the app experience, privacy links, and news alerts.
         </Text>
-      </View>
+      </View> */}
 
       <View style={[styles.group, { borderColor: theme.line }]}>
         <SettingRow

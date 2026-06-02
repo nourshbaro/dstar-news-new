@@ -1,7 +1,16 @@
 import { AppTheme } from "@/constants/theme";
 import { ResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import { WpPost } from "@/types/wordpress";
-import { formatEditionDate, postExcerpt, postImage, postTitle } from "@/utils/content";
+import {
+  formatEditionDate,
+  postAuthor,
+  postExcerpt,
+  postImage,
+  postImageAlt,
+  postImageCaption,
+  postTerms,
+  postTitle,
+} from "@/utils/content";
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import { SerifText } from "./Themed";
@@ -16,21 +25,26 @@ export function EpaperPreview({
   lead?: WpPost;
   layout: ResponsiveLayout;
   posts: WpPost[];
-  selectedDate: Date;
+  selectedDate: Date | null;
   theme: AppTheme;
 }) {
   const scale = layout.isTablet ? 1 : 0.92;
   const uniquePosts = dedupePosts(posts);
   const leadPost = lead ?? uniquePosts[0];
   const remainingPosts = uniquePosts.filter((post) => post.id !== leadPost?.id);
-  const skylinePosts = remainingPosts.slice(0, 3);
-  const railPosts = remainingPosts.slice(3, 9);
-  const mainSupportPosts = remainingPosts.slice(9, 11);
-  const lowerPosts = remainingPosts.slice(11, 15);
+  const skylinePosts = remainingPosts.slice(0, 4);
+  const railPosts = remainingPosts.slice(4, 10);
+  const mainSupportPosts = remainingPosts.slice(10, 12);
+  const lowerPosts = remainingPosts.slice(12, 16);
   const leadImage = postImage(leadPost);
+  const leadAuthor = postAuthor(leadPost);
+  const leadCategory = postCategoryLabel(leadPost);
+  const leadCaption = postImageCaption(leadPost);
+  const supportParagraphs = [leadPost, mainSupportPosts[0]].filter(Boolean) as WpPost[];
   const hasSkyline = skylinePosts.length > 0;
   const hasLeftRail = railPosts.length > 0;
   const hasLowerStories = lowerPosts.length > 0;
+  const hasVisualRow = supportParagraphs.length > 0 || Boolean(leadImage);
 
   return (
     <View
@@ -45,7 +59,9 @@ export function EpaperPreview({
       ]}
     >
       <View style={styles.meta}>
-        <Text style={styles.metaText}>{formatEditionDate(selectedDate)}</Text>
+        <Text style={styles.metaText}>
+          {selectedDate ? formatEditionDate(selectedDate) : "No date selected"}
+        </Text>
         <Text style={styles.metaText}>Digital Front Page</Text>
       </View>
 
@@ -60,15 +76,14 @@ export function EpaperPreview({
       {hasSkyline ? (
         <>
           <View style={styles.skyline}>
-            {skylinePosts.map((post, index) => (
+            {skylinePosts.map((post) => (
               <Box
-                image={index > 0 ? postImage(post) : undefined}
+                image={postImage(post)}
                 key={post.id}
-                label={skylineLabel(index)}
+                label={postCategoryLabel(post)}
                 title={postTitle(post)}
               />
             ))}
-            <MarketBox />
           </View>
 
           <View style={styles.ruleHeavy} />
@@ -78,7 +93,7 @@ export function EpaperPreview({
       <View style={styles.mainGrid}>
         {hasLeftRail ? (
           <View style={styles.leftRail}>
-            <Text style={styles.railHeading}>Daily Debrief</Text>
+            <Text style={styles.railHeading}>More From This Edition</Text>
             {railPosts.map((post) => (
               <Brief key={post.id} post={post} />
             ))}
@@ -86,36 +101,39 @@ export function EpaperPreview({
         ) : null}
 
         <View style={[styles.mainColumn, !hasLeftRail && styles.mainColumnFull]}>
-          <Text style={styles.section}>Dstar Insights</Text>
+          {leadCategory ? <Text style={styles.section}>{leadCategory}</Text> : null}
           <SerifText style={[styles.headline, { fontSize: scale * 28 }]}>
-            {leadPost ? postTitle(leadPost) : "No edition available for this date"}
+            {leadPost ? postTitle(leadPost) : ""}
           </SerifText>
-          <Text style={styles.byline}>By The Digital Star News desk</Text>
-          <Text style={styles.deck}>{leadPost ? postExcerpt(leadPost) : "Choose another date to view its edition."}</Text>
+          {leadAuthor ? <Text style={styles.byline}>By {leadAuthor}</Text> : null}
+          {leadPost ? <Text style={styles.deck}>{postExcerpt(leadPost)}</Text> : null}
 
-          <View style={styles.visualRow}>
-            <View style={styles.textColumn}>
-              <Paragraph post={leadPost} />
-              {mainSupportPosts[0] ? <Paragraph post={mainSupportPosts[0]} /> : null}
-            </View>
-            <View style={styles.figure}>
+          {hasVisualRow ? (
+            <View style={styles.visualRow}>
+              {supportParagraphs.length ? (
+                <View style={[styles.textColumn, !leadImage && styles.textColumnFull]}>
+                  {supportParagraphs.map((post) => (
+                    <Paragraph key={post.id} post={post} />
+                  ))}
+                </View>
+              ) : null}
               {leadImage ? (
-                <Image
-                  accessibilityLabel={leadPost ? postTitle(leadPost) : "Front-page image"}
-                  cachePolicy="memory-disk"
-                  contentFit="cover"
-                  source={leadImage}
-                  style={styles.figureImage}
-                  transition={200}
-                />
-              ) : (
-                <ChartMock />
-              )}
-              <Text style={styles.caption}>Selected edition visual report</Text>
+                <View style={styles.figure}>
+                  <Image
+                    accessibilityLabel={postImageAlt(leadPost)}
+                    cachePolicy="memory-disk"
+                    contentFit="cover"
+                    source={leadImage}
+                    style={styles.figureImage}
+                    transition={200}
+                  />
+                  {leadCaption ? <Text style={styles.caption}>{leadCaption}</Text> : null}
+                </View>
+              ) : null}
             </View>
-          </View>
+          ) : null}
 
-          {mainSupportPosts[1] ? <TableMock /> : null}
+          {mainSupportPosts[1] ? <SupportStory post={mainSupportPosts[1]} /> : null}
         </View>
       </View>
 
@@ -134,10 +152,6 @@ export function EpaperPreview({
   );
 }
 
-function skylineLabel(index: number) {
-  return ["Daily Debrief", "The Level Ground", "News Analysis"][index] ?? "Edition Story";
-}
-
 function dedupePosts(posts: WpPost[]) {
   const seen = new Set<number>();
   return posts.filter((post) => {
@@ -149,79 +163,66 @@ function dedupePosts(posts: WpPost[]) {
   });
 }
 
-function Box({ image, label, title }: { image?: string; label: string; title: string }) {
+function Box({ image, label, title }: { image?: string; label?: string; title: string }) {
   return (
     <View style={styles.skyBox}>
-      <Text style={styles.boxLabel}>{label}</Text>
+      {label ? <Text style={styles.boxLabel}>{label}</Text> : null}
       {image ? <Image cachePolicy="memory-disk" contentFit="cover" source={image} style={styles.boxImage} /> : null}
       <SerifText numberOfLines={4} style={styles.boxTitle}>{title}</SerifText>
     </View>
   );
 }
 
-function MarketBox() {
-  return (
-    <View style={styles.skyBox}>
-      <Text style={styles.boxLabel}>Markets</Text>
-      {["STI 4,099.95", "KL COMP 1,708.50", "NIKKEI 225 45,118.19", "HANG SENG CLOSED"].map((line) => (
-        <Text key={line} style={styles.marketLine}>{line}</Text>
-      ))}
-    </View>
-  );
-}
-
 function Brief({ post }: { post: WpPost }) {
+  const category = postCategoryLabel(post);
+
   return (
     <View style={styles.brief}>
+      {category ? <Text style={styles.briefLabel}>{category}</Text> : null}
       <SerifText numberOfLines={3} style={styles.briefTitle}>{postTitle(post)}</SerifText>
       <Text numberOfLines={5} style={styles.briefText}>{postExcerpt(post)}</Text>
     </View>
   );
 }
 
-function Paragraph({ post }: { post?: WpPost }) {
-  return <Text style={styles.paragraph}>{post ? postExcerpt(post) : "Edition story text appears here in dense newspaper columns."}</Text>;
+function Paragraph({ post }: { post: WpPost }) {
+  return <Text style={styles.paragraph}>{postExcerpt(post)}</Text>;
 }
 
-function TableMock() {
-  return (
-    <View style={styles.table}>
-      <Text style={styles.tableTitle}>One region, different speeds</Text>
-      {Array.from({ length: 5 }, (_, row) => (
-        <View key={row} style={styles.tableRow}>
-          {Array.from({ length: 6 }, (_, cell) => (
-            <View key={cell} style={[styles.tableCell, row === 0 && styles.tableCellHeader]} />
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
+function SupportStory({ post }: { post: WpPost }) {
+  const category = postCategoryLabel(post);
 
-function ChartMock() {
   return (
-    <View style={styles.chart}>
-      <View style={styles.chartLineOne} />
-      <View style={styles.chartLineTwo} />
+    <View style={styles.supportStory}>
+      {category ? <Text style={styles.supportLabel}>{category}</Text> : null}
+      <SerifText numberOfLines={2} style={styles.supportTitle}>{postTitle(post)}</SerifText>
+      <Text numberOfLines={5} style={styles.supportText}>{postExcerpt(post)}</Text>
     </View>
   );
 }
 
 function ColumnStory({ post }: { post: WpPost }) {
+  const category = postCategoryLabel(post);
+
   return (
     <View style={styles.columnStory}>
-      <Text style={styles.sectionSmall}>News</Text>
+      {category ? <Text style={styles.sectionSmall}>{category}</Text> : null}
       <SerifText numberOfLines={2} style={styles.columnTitle}>{postTitle(post)}</SerifText>
       <Text numberOfLines={12} style={styles.columnText}>{postExcerpt(post)}</Text>
     </View>
   );
 }
 
+function postCategoryLabel(post?: WpPost) {
+  return postTerms(post, "category")
+    .map((category) => category.name)
+    .join(", ");
+}
+
 const ink = "#080808";
 const muted = "#333333";
 const blue = "#004DFF";
 const line = "#161616";
-const pale = "#E9EEF5";
 
 const styles = StyleSheet.create({
   paper: {
@@ -286,12 +287,6 @@ const styles = StyleSheet.create({
     marginTop: 3,
     width: "100%",
   },
-  marketLine: {
-    color: ink,
-    fontSize: 7,
-    fontWeight: "800",
-    marginTop: 4,
-  },
   mainGrid: {
     flexDirection: "row",
     gap: 9,
@@ -313,6 +308,13 @@ const styles = StyleSheet.create({
     borderBottomColor: "#D8D8D8",
     borderBottomWidth: 1,
     paddingVertical: 5,
+  },
+  briefLabel: {
+    color: blue,
+    fontSize: 6,
+    fontWeight: "900",
+    marginBottom: 2,
+    textTransform: "uppercase",
   },
   briefTitle: {
     color: ink,
@@ -364,6 +366,9 @@ const styles = StyleSheet.create({
   textColumn: {
     flex: 0.95,
   },
+  textColumnFull: {
+    flex: 1,
+  },
   paragraph: {
     color: muted,
     fontSize: 7,
@@ -375,7 +380,6 @@ const styles = StyleSheet.create({
     flex: 1.05,
   },
   figureImage: {
-    backgroundColor: pale,
     height: 110,
     width: "100%",
   },
@@ -385,44 +389,31 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 3,
   },
-  chart: {
-    backgroundColor: pale,
-    height: 110,
-    justifyContent: "center",
-    padding: 10,
-  },
-  chartLineOne: {
-    backgroundColor: "#8CC8D8",
-    height: 3,
-    transform: [{ rotate: "-16deg" }],
-  },
-  chartLineTwo: {
-    backgroundColor: "#8CC8D8",
-    height: 3,
-    marginTop: 18,
-    transform: [{ rotate: "11deg" }],
-  },
-  table: {
+  supportStory: {
+    borderTopColor: "#D8D8D8",
+    borderTopWidth: 1,
     marginTop: 8,
+    paddingTop: 7,
   },
-  tableTitle: {
+  supportLabel: {
     color: blue,
     fontSize: 8,
     fontWeight: "900",
-    marginBottom: 4,
+    textTransform: "uppercase",
   },
-  tableRow: {
-    flexDirection: "row",
+  supportTitle: {
+    color: ink,
+    fontSize: 12,
+    fontWeight: "900",
+    lineHeight: 14,
+    marginTop: 2,
   },
-  tableCell: {
-    backgroundColor: "#F2F2F2",
-    borderColor: "#FFFFFF",
-    borderWidth: 1,
-    flex: 1,
-    height: 10,
-  },
-  tableCellHeader: {
-    backgroundColor: "#D8EAF0",
+  supportText: {
+    color: muted,
+    fontSize: 7,
+    lineHeight: 10,
+    marginTop: 3,
+    textAlign: "justify",
   },
   secondaryHeadline: {
     color: ink,

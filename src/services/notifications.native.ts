@@ -24,14 +24,16 @@ export async function initializeNotifications() {
   await registerNotificationClickListener();
 }
 
-export async function requestNotificationPermission() {
+export async function requestNotificationPermission({
+  fallbackToSettings = true,
+}: { fallbackToSettings?: boolean } = {}) {
   if (!oneSignalConfigured) {
     return false;
   }
 
   await initializeNotifications();
   const { OneSignal } = await import("react-native-onesignal");
-  await OneSignal.Notifications.requestPermission(true);
+  await OneSignal.Notifications.requestPermission(fallbackToSettings);
   return true;
 }
 

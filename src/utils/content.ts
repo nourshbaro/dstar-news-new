@@ -69,14 +69,28 @@ export function postTitle(post?: WpPost) {
 
 export function postExcerpt(
   post?: WpPost,
-  fallback = "Tap to read the full report from The Digital Star News.",
+  fallback = "",
 ) {
   const text = stripHtml(post?.excerpt.rendered);
-  return text || fallback;
+  if (text) {
+    return text;
+  }
+
+  const body = stripHtml(post?.content?.rendered);
+  if (!body) {
+    return fallback;
+  }
+
+  return body.length > 180 ? `${body.slice(0, 177).trim()}...` : body;
 }
 
 export function postBody(post?: WpPost) {
   return stripHtml(post?.content?.rendered ?? post?.excerpt.rendered);
+}
+
+export function postAuthor(post?: WpPost) {
+  const author = post?._embedded?.author?.[0]?.name;
+  return author ? stripHtml(author) : undefined;
 }
 
 export function postImage(post?: WpPost) {
@@ -87,4 +101,26 @@ export function postImage(post?: WpPost) {
     media?.media_details?.sizes?.medium?.source_url ??
     media?.source_url
   );
+}
+
+export function postImageAlt(post?: WpPost) {
+  const media = post?._embedded?.["wp:featuredmedia"]?.[0];
+  return stripHtml(media?.alt_text) || stripHtml(media?.title?.rendered) || postTitle(post);
+}
+
+export function postImageCaption(post?: WpPost) {
+  const media = post?._embedded?.["wp:featuredmedia"]?.[0];
+  return stripHtml(media?.caption?.rendered);
+}
+
+export function postTerms(post?: WpPost, taxonomy?: string) {
+  return (post?._embedded?.["wp:term"] ?? [])
+    .flat()
+    .filter((term) => !taxonomy || term.taxonomy === taxonomy)
+    .map((term) => ({ ...term, name: stripHtml(term.name) }))
+    .filter((term) => term.name);
+}
+
+export function postPrimaryCategory(post?: WpPost) {
+  return postTerms(post, "category")[0]?.name;
 }

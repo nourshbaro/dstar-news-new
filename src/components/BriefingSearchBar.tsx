@@ -1,5 +1,5 @@
 import { AppTheme } from "@/constants/theme";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, TextInput, View } from "react-native";
 
 export function BriefingSearchBar({
   query,
@@ -13,7 +13,7 @@ export function BriefingSearchBar({
   return (
     <View style={[styles.stickyShell, { backgroundColor: theme.bg }]}>
       <View style={[styles.searchShell, { backgroundColor: theme.panel, borderColor: theme.line }]}>
-        <Text style={[styles.searchIcon, { color: theme.faint }]}>{"?"}</Text>
+        <SearchIcon color={theme.faint} />
         <TextInput
           autoCapitalize="none"
           onChangeText={setQuery}
@@ -23,6 +23,15 @@ export function BriefingSearchBar({
           value={query}
         />
       </View>
+    </View>
+  );
+}
+
+function SearchIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.searchIcon}>
+      <View style={[styles.searchLens, { borderColor: color }]} />
+      <View style={[styles.searchHandle, { backgroundColor: color }]} />
     </View>
   );
 }
@@ -42,8 +51,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   searchIcon: {
-    fontSize: 16,
-    fontWeight: "900",
+    height: 17,
+    position: "relative",
+    width: 17,
+  },
+  searchLens: {
+    borderRadius: 999,
+    borderWidth: 2,
+    height: 11,
+    left: 1,
+    position: "absolute",
+    top: 1,
+    width: 11,
+  },
+  searchHandle: {
+    borderRadius: 999,
+    bottom: 2,
+    height: 7,
+    position: "absolute",
+    right: 2,
+    transform: [{ rotate: "-45deg" }],
+    width: 2,
   },
   searchInput: {
     flex: 1,

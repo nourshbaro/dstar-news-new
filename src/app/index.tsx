@@ -2,6 +2,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { BriefingSearchBar } from "@/components/BriefingSearchBar";
 import { BottomNav } from "@/components/BottomNav";
 import { CategoryRail } from "@/components/CategoryRail";
+import { EditionDatePicker } from "@/components/EditionDatePicker";
 import { ErrorBanner, LoadingState } from "@/components/StatusStates";
 import { layout, ThemeName, themes } from "@/constants/theme";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
@@ -19,10 +20,13 @@ import { ProfileScreen } from "@/screens/ProfileScreen";
 import { TabKey } from "@/types/navigation";
 import { WpCategory, WpPost } from "@/types/wordpress";
 import { postExcerpt, postTitle, stripHtml } from "@/utils/content";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, useColorScheme, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const THEME_STORAGE_KEY = "dstar.theme";
 
 export default function Index() {
   const systemScheme = useColorScheme();
@@ -43,7 +47,7 @@ export default function Index() {
   const [dailyPosts, setDailyPosts] = useState<WpPost[] | null>(null);
   const [dailyLoading, setDailyLoading] = useState(false);
   const [query, setQuery] = useState("");
-  const [selectedEditionDate, setSelectedEditionDate] = useState(() => new Date());
+  const [selectedEditionDate, setSelectedEditionDate] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -66,7 +70,33 @@ export default function Index() {
     });
   }, [posts, query]);
 
-  const stickyHeaderIndices = activeTab === "home" || activeTab === "briefing" ? [1] : undefined;
+  const stickyHeaderIndices =
+    activeTab === "home" || activeTab === "briefing" || activeTab === "epaper" ? [1] : undefined;
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadSavedTheme() {
+      try {
+        const savedTheme = await AsyncStorage.getItem(THEME_STORAGE_KEY);
+        if (!mounted) {
+          return;
+        }
+
+        if (savedTheme === "dark" || savedTheme === "light") {
+          setForcedTheme(savedTheme);
+        }
+      } catch {
+        return;
+      }
+    }
+
+    void loadSavedTheme();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const loadHome = useCallback(async () => {
     const [nextPosts, nextCategories] = await Promise.all([fetchPosts(), fetchCategories()]);
@@ -173,6 +203,30 @@ export default function Index() {
     });
   }, [openPost]);
 
+  useEffect(() => {
+    let mounted = true;
+
+    async function requestStartupNotifications() {
+      if (!oneSignalConfigured) {
+        return;
+      }
+
+      try {
+        await requestNotificationPermission({ fallbackToSettings: false });
+      } catch (nextError) {
+        if (mounted) {
+          setError(nextError instanceof Error ? nextError.message : "Could not enable notifications.");
+        }
+      }
+    }
+
+    void requestStartupNotifications();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const loadEditionDate = useCallback(async (date: Date) => {
     setSelectedEditionDate(date);
     setDailyLoading(true);
@@ -186,6 +240,12 @@ export default function Index() {
     } finally {
       setDailyLoading(false);
     }
+  }, []);
+
+  const clearEditionDate = useCallback(() => {
+    setSelectedEditionDate(null);
+    setDailyPosts(null);
+    setDailyLoading(false);
   }, []);
 
   useEffect(() => {
@@ -220,7 +280,11 @@ export default function Index() {
   const toggleTheme = () => {
     setForcedTheme((current) => {
       const currentName = current ?? themeName;
-      return currentName === "dark" ? "light" : "dark";
+      const nextTheme = currentName === "dark" ? "light" : "dark";
+      void AsyncStorage.setItem(THEME_STORAGE_KEY, nextTheme).catch(() => {
+        return;
+      });
+      return nextTheme;
     });
   };
 
@@ -233,7 +297,7 @@ export default function Index() {
     }
 
     try {
-      await requestNotificationPermission();
+      await requestNotificationPermission({ fallbackToSettings: true });
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Could not enable notifications.");
     }
@@ -297,6 +361,15 @@ export default function Index() {
             {activeTab === "briefing" ? (
               <BriefingSearchBar query={query} setQuery={setQuery} theme={theme} />
             ) : null}
+
+            {activeTab === "epaper" ? (
+              <EditionDatePicker
+                onClearDate={clearEditionDate}
+                onSelectDate={(date) => void loadEditionDate(date)}
+                selectedDate={selectedEditionDate}
+                theme={theme}
+              />
+            ) : null}
           </View>
 
           {error ? <ErrorBanner message={error} onRetry={refresh} theme={theme} /> : null}
@@ -328,11 +401,10 @@ export default function Index() {
 
           {!loading && activeTab === "epaper" ? (
             <EpaperScreen
-              lead={(dailyPosts ?? posts)[0]}
+              lead={selectedEditionDate ? dailyPosts?.[0] : posts[0]}
               layout={responsive}
               loading={dailyLoading}
-              onSelectDate={(date) => void loadEditionDate(date)}
-              posts={dailyPosts ?? posts}
+              posts={selectedEditionDate ? dailyPosts ?? [] : posts}
               selectedDate={selectedEditionDate}
               theme={theme}
             />

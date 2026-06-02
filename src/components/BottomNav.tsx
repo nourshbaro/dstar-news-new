@@ -27,6 +27,7 @@ export function BottomNav({
       >
         {navItems.map((item) => {
           const active = activeTab === item.key;
+          const color = active ? theme.accent : theme.faint;
           return (
             <Pressable
               accessibilityRole="tab"
@@ -35,9 +36,13 @@ export function BottomNav({
               onPress={() => onChange(item.key)}
               style={styles.item}
             >
-              <Text style={[styles.icon, { color: active ? theme.accent : theme.faint }]}>
-                {item.icon}
-              </Text>
+              <View style={styles.iconSlot}>
+                {item.icon === "profile" ? (
+                  <ProfileNavIcon color={color} />
+                ) : (
+                  <Text style={[styles.icon, { color }]}>{item.icon}</Text>
+                )}
+              </View>
               <Text style={[styles.label, { color: active ? theme.text : theme.muted }]}>
                 {item.label}
               </Text>
@@ -45,6 +50,15 @@ export function BottomNav({
           );
         })}
       </View>
+    </View>
+  );
+}
+
+function ProfileNavIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.profileShell}>
+      <View style={[styles.profileHead, { borderColor: color }]} />
+      <View style={[styles.profileShoulders, { borderColor: color }]} />
     </View>
   );
 }
@@ -72,10 +86,36 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  iconSlot: {
+    alignItems: "center",
+    height: 20,
+    justifyContent: "center",
+  },
   icon: {
     fontSize: 17,
     fontWeight: "900",
     lineHeight: 20,
+  },
+  profileShell: {
+    alignItems: "center",
+    height: 18,
+    justifyContent: "center",
+    width: 18,
+  },
+  profileHead: {
+    borderRadius: 999,
+    borderWidth: 2,
+    height: 6,
+    marginTop: 2,
+    width: 6,
+  },
+  profileShoulders: {
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
+    borderTopWidth: 2,
+    height: 7,
+    marginTop: 2,
+    width: 12,
   },
   label: {
     fontSize: 10,

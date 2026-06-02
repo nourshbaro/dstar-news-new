@@ -11,21 +11,25 @@ const months = Array.from({ length: 12 }, (_, month) =>
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function EditionDatePicker({
+  onClearDate,
   onSelectDate,
   selectedDate,
   theme,
 }: {
+  onClearDate: () => void;
   onSelectDate: (date: Date) => void;
-  selectedDate: Date;
+  selectedDate: Date | null;
   theme: AppTheme;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(
-    () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1),
+    () => monthStart(selectedDate ?? new Date()),
   );
 
   useEffect(() => {
-    setVisibleMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+    if (selectedDate) {
+      setVisibleMonth(monthStart(selectedDate));
+    }
   }, [selectedDate]);
 
   const yearOptions = useMemo(() => {
@@ -65,22 +69,35 @@ export function EditionDatePicker({
 
   return (
     <View style={[styles.shell, { backgroundColor: theme.bg, borderBottomColor: theme.line }]}>
-      <Pressable
-        onPress={() => setExpanded((current) => !current)}
-        style={[styles.compactBar, { backgroundColor: theme.panel, borderColor: theme.line }]}
-      >
-        <View>
+      <View style={[styles.compactBar, { backgroundColor: theme.panel, borderColor: theme.line }]}>
+        <Pressable onPress={() => setExpanded((current) => !current)} style={styles.dateButton}>
           {/* <Text style={[styles.compactLabel, { color: theme.faint }]}>Selected edition</Text> */}
           <SerifText style={[styles.compactDate, { color: theme.text }]}>
-            {formatEditionDate(selectedDate)}
+            {selectedDate ? formatEditionDate(selectedDate) : "No date selected"}
           </SerifText>
+        </Pressable>
+        <View style={styles.actionRow}>
+          {selectedDate ? (
+            <Pressable
+              onPress={() => {
+                onClearDate();
+                setExpanded(false);
+              }}
+              style={[styles.removeButton, { borderColor: theme.line }]}
+            >
+              <Text style={[styles.removeText, { color: theme.text }]}>Remove</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => setExpanded((current) => !current)}
+            style={[styles.changeButton, { backgroundColor: theme.accent }]}
+          >
+            <Text style={[styles.changeText, { color: theme.accentText }]}>
+              {expanded ? "Close" : "Change date"}
+            </Text>
+          </Pressable>
         </View>
-        <View style={[styles.changeButton, { backgroundColor: theme.accent }]}>
-          <Text style={[styles.changeText, { color: theme.accentText }]}>
-            {expanded ? "Close" : "Change date"}
-          </Text>
-        </View>
-      </Pressable>
+      </View>
 
       {expanded ? (
         <>
@@ -96,7 +113,7 @@ export function EditionDatePicker({
                 {new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(visibleMonth)}
               </SerifText>
               <Text style={[styles.selected, { color: theme.muted }]}>
-                Selected: {formatEditionDate(selectedDate)}
+                {selectedDate ? `Selected: ${formatEditionDate(selectedDate)}` : "No date selected"}
               </Text>
             </View>
             <Pressable
@@ -156,7 +173,7 @@ export function EditionDatePicker({
               </Text>
             ))}
             {dayCells.map((date, index) => {
-              const active = date ? sameCalendarDay(date, selectedDate) : false;
+              const active = date && selectedDate ? sameCalendarDay(date, selectedDate) : false;
               return (
                 <Pressable
                   disabled={!date}
@@ -186,12 +203,15 @@ export function EditionDatePicker({
   );
 }
 
+function monthStart(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
 const styles = StyleSheet.create({
   shell: {
-    borderBottomWidth: 1,
-    marginBottom: 8,
     paddingBottom: 8,
-    paddingTop: 2,
+    paddingTop: 10,
+    zIndex: 10,
   },
   compactBar: {
     alignItems: "center",
@@ -201,6 +221,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     minHeight: 46,
     paddingHorizontal: 14,
+  },
+  dateButton: {
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 44,
   },
   compactLabel: {
     fontSize: 10,
@@ -216,6 +241,21 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
+  },
+  actionRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  removeButton: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  removeText: {
+    fontSize: 11,
+    fontWeight: "900",
   },
   changeText: {
     color: "#FFFFFF",

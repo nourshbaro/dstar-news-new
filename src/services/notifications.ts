@@ -4,7 +4,7 @@ export async function initializeNotifications() {
   return;
 }
 
-export async function requestNotificationPermission() {
+export async function requestNotificationPermission(_options?: { fallbackToSettings?: boolean }) {
   return false;
 }
 

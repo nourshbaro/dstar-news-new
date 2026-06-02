@@ -6,14 +6,30 @@ export type WpCategory = {
 };
 
 export type WpMedia = {
+  alt_text?: string;
+  caption?: { rendered?: string };
+  title?: { rendered?: string };
   source_url?: string;
   media_details?: {
     sizes?: Record<string, { source_url?: string }>;
   };
 };
 
+export type WpAuthor = {
+  id: number;
+  name: string;
+};
+
+export type WpTerm = {
+  id: number;
+  name: string;
+  slug: string;
+  taxonomy: string;
+};
+
 export type WpPost = {
   id: number;
+  author?: number;
   date: string;
   link: string;
   title: { rendered: string };
@@ -21,6 +37,8 @@ export type WpPost = {
   content?: { rendered: string };
   categories: number[];
   _embedded?: {
+    author?: WpAuthor[];
     "wp:featuredmedia"?: WpMedia[];
+    "wp:term"?: WpTerm[][];
   };
 };

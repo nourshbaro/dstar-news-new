@@ -1,6 +1,6 @@
 import { AppTheme } from "@/constants/theme";
 import { WpPost } from "@/types/wordpress";
-import { formatDate, postExcerpt, postImage, postTitle } from "@/utils/content";
+import { formatDate, postExcerpt, postImage, postImageAlt, postTerms, postTitle } from "@/utils/content";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SerifText } from "./Themed";
@@ -13,6 +13,7 @@ type StoryProps = {
 
 export function LeadStory({ onOpen, post, theme }: StoryProps) {
   const image = postImage(post);
+  const meta = storyMeta(post);
 
   return (
     <Pressable
@@ -23,7 +24,7 @@ export function LeadStory({ onOpen, post, theme }: StoryProps) {
       <View style={[styles.leadImageWrap, { backgroundColor: theme.imageBg }]}>
         {image ? (
           <Image
-            accessibilityLabel={postTitle(post)}
+            accessibilityLabel={postImageAlt(post)}
             cachePolicy="memory-disk"
             contentFit="cover"
             source={image}
@@ -35,7 +36,7 @@ export function LeadStory({ onOpen, post, theme }: StoryProps) {
         )}
       </View>
       <View style={styles.leadCopy}>
-        <Text style={[styles.meta, { color: theme.accent }]}>Top Story | {formatDate(post.date)}</Text>
+        <Text style={[styles.meta, { color: theme.accent }]}>{meta}</Text>
         <SerifText style={[styles.leadTitle, { color: theme.text }]}>{postTitle(post)}</SerifText>
         <Text numberOfLines={3} style={[styles.excerpt, { color: theme.muted }]}>
           {postExcerpt(post)}
@@ -46,15 +47,13 @@ export function LeadStory({ onOpen, post, theme }: StoryProps) {
 }
 
 export function CompactStory({ onOpen, post, theme }: StoryProps) {
-  const image = postImage(post);
-
   return (
     <Pressable
       onPress={() => onOpen(post.id)}
       style={[styles.compact, { borderBottomColor: theme.line }]}
     >
       <View style={styles.compactCopy}>
-        <Text style={[styles.meta, { color: theme.accent }]}>{formatDate(post.date)}</Text>
+        <Text style={[styles.meta, { color: theme.accent }]}>{storyMeta(post)}</Text>
         <SerifText numberOfLines={2} style={[styles.compactTitle, { color: theme.text }]}>
           {postTitle(post)}
         </SerifText>
@@ -89,7 +88,7 @@ export function FeatureCard({ onOpen, post, theme }: StoryProps) {
     >
       <StoryThumb post={post} size="wide" theme={theme} />
       <View style={styles.featureCopy}>
-        <Text style={[styles.meta, { color: theme.accent }]}>{formatDate(post.date)}</Text>
+        <Text style={[styles.meta, { color: theme.accent }]}>{storyMeta(post)}</Text>
         <SerifText numberOfLines={3} style={[styles.featureTitle, { color: theme.text }]}>
           {postTitle(post)}
         </SerifText>
@@ -105,7 +104,7 @@ export function ArticleRow({ onOpen, post, theme }: StoryProps) {
       style={[styles.articleRow, { backgroundColor: theme.panel, borderColor: theme.line }]}
     >
       <View style={styles.articleCopy}>
-        <Text style={[styles.meta, { color: theme.accent }]}>{formatDate(post.date)}</Text>
+        <Text style={[styles.meta, { color: theme.accent }]}>{storyMeta(post)}</Text>
         <SerifText style={[styles.articleTitle, { color: theme.text }]}>{postTitle(post)}</SerifText>
         <Text numberOfLines={2} style={[styles.excerpt, { color: theme.muted }]}>
           {postExcerpt(post)}
@@ -133,7 +132,7 @@ export function StoryThumb({
     <View style={[thumbStyle, { backgroundColor: theme.imageBg }]}>
       {image ? (
         <Image
-          accessibilityLabel={postTitle(post)}
+          accessibilityLabel={postImageAlt(post)}
           cachePolicy="memory-disk"
           contentFit="cover"
           source={image}
@@ -153,6 +152,14 @@ function Fallback({ theme }: { theme: AppTheme }) {
       <Text style={[styles.fallbackText, { color: theme.faint }]}>DST</Text>
     </View>
   );
+}
+
+function storyMeta(post: WpPost) {
+  const categoryLabel = postTerms(post, "category")
+    .map((category) => category.name)
+    .join(", ");
+
+  return [categoryLabel, formatDate(post.date)].filter(Boolean).join(" | ");
 }
 
 const styles = StyleSheet.create({

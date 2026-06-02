@@ -3,7 +3,15 @@ import { SerifText } from "@/components/Themed";
 import { AppTheme } from "@/constants/theme";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import { WpPost } from "@/types/wordpress";
-import { formatDate, postBody, postImage, postTitle } from "@/utils/content";
+import {
+  formatDate,
+  postAuthor,
+  postBody,
+  postImage,
+  postImageAlt,
+  postTerms,
+  postTitle,
+} from "@/utils/content";
 import { Image } from "expo-image";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -23,6 +31,9 @@ export function ArticleScreen({
   theme: AppTheme;
 }) {
   const image = postImage(post ?? undefined);
+  const author = postAuthor(post ?? undefined);
+  const categories = postTerms(post ?? undefined, "category");
+  const categoryLabel = categories.map((item) => item.name).join(", ");
   const responsive = useResponsiveLayout();
 
   return (
@@ -41,7 +52,7 @@ export function ArticleScreen({
         <Pressable onPress={onBack} style={[styles.back, { backgroundColor: theme.panelAlt }]}>
           <Text style={[styles.backText, { color: theme.text }]}>‹ Back</Text>
         </Pressable>
-        <SerifText style={[styles.brand, { color: theme.text }]}>THE DIGITAL STAR</SerifText>
+        {/* <SerifText style={[styles.brand, { color: theme.text }]}>THE DIGITAL STAR</SerifText> */}
       </View>
 
       {loading ? <LoadingState label="Opening story..." theme={theme} /> : null}
@@ -49,18 +60,22 @@ export function ArticleScreen({
 
       {post && !loading ? (
         <View>
-          <Text style={[styles.meta, { color: theme.accent }]}>{formatDate(post.date)}</Text>
+          <Text style={[styles.meta, { color: theme.accent }]}>
+            {[categoryLabel, formatDate(post.date)].filter(Boolean).join(" | ")}
+          </Text>
           <SerifText style={[styles.title, { color: theme.text }]}>{postTitle(post)}</SerifText>
-          <View style={styles.actions}>
-            {["Summarise", "Listen", "Share"].map((action) => (
-              <View key={action} style={[styles.action, { backgroundColor: theme.panel, borderColor: theme.line }]}>
-                <Text style={[styles.actionText, { color: theme.text }]}>{action}</Text>
-              </View>
-            ))}
-          </View>
+          {categories.length ? (
+            <View style={styles.actions}>
+              {categories.map((item) => (
+                <View key={item.id} style={[styles.action, { backgroundColor: theme.panel, borderColor: theme.line }]}>
+                  <Text style={[styles.actionText, { color: theme.text }]}>{item.name}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
           {image ? (
             <Image
-              accessibilityLabel={postTitle(post)}
+              accessibilityLabel={postImageAlt(post)}
               cachePolicy="memory-disk"
               contentFit="cover"
               source={image}
@@ -68,7 +83,7 @@ export function ArticleScreen({
               transition={250}
             />
           ) : null}
-          <Text style={[styles.byline, { color: theme.muted }]}>By The Digital Star News desk</Text>
+          {author ? <Text style={[styles.byline, { color: theme.muted }]}>By {author}</Text> : null}
           <Text style={[styles.article, { color: theme.text }]}>{postBody(post)}</Text>
         </View>
       ) : null}
