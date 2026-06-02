@@ -1,0 +1,42 @@
+{
+  "cli": {
+    "version": ">= 16.17.4",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_DSTAR_BASE_URL": "https://dstar.news",
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "509fc6a8-a696-442a-9f81-a0fc36dde44d"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_DSTAR_BASE_URL": "https://dstar.news",
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "509fc6a8-a696-442a-9f81-a0fc36dde44d"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_DSTAR_BASE_URL": "https://dstar.news",
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "509fc6a8-a696-442a-9f81-a0fc36dde44d"
+      }
+    },
+    "apk": {
+      "env": {
+        "EXPO_PUBLIC_DSTAR_BASE_URL": "https://dstar.news",
+        "EXPO_PUBLIC_ONESIGNAL_APP_ID": "509fc6a8-a696-442a-9f81-a0fc36dde44d"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

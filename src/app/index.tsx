@@ -1,98 +1,388 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppHeader } from "@/components/AppHeader";
+import { BriefingSearchBar } from "@/components/BriefingSearchBar";
+import { BottomNav } from "@/components/BottomNav";
+import { CategoryRail } from "@/components/CategoryRail";
+import { ErrorBanner, LoadingState } from "@/components/StatusStates";
+import { layout, ThemeName, themes } from "@/constants/theme";
+import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
+import { fetchCategories, fetchPost, fetchPosts, fetchPostsByCategory, fetchPostsByDate } from "@/services/wordpress";
+import {
+  oneSignalConfigured,
+  requestNotificationPermission,
+  subscribeToNotificationPostOpen,
+} from "@/services/notifications";
+import { ArticleScreen } from "@/screens/ArticleScreen";
+import { BriefingScreen } from "@/screens/BriefingScreen";
+import { EpaperScreen } from "@/screens/EpaperScreen";
+import { HomeScreen } from "@/screens/HomeScreen";
+import { ProfileScreen } from "@/screens/ProfileScreen";
+import { TabKey } from "@/types/navigation";
+import { WpCategory, WpPost } from "@/types/wordpress";
+import { postExcerpt, postTitle, stripHtml } from "@/utils/content";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, useColorScheme, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function Index() {
+  const systemScheme = useColorScheme();
+  const [forcedTheme, setForcedTheme] = useState<ThemeName | null>(null);
+  const themeName: ThemeName = forcedTheme ?? (systemScheme === "light" ? "light" : "dark");
+  const theme = themes[themeName];
+  const responsive = useResponsiveLayout();
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
+  const [posts, setPosts] = useState<WpPost[]>([]);
+  const [categories, setCategories] = useState<WpCategory[]>([]);
+  const [categoryPosts, setCategoryPosts] = useState<WpPost[]>([]);
+  const [categoryCache, setCategoryCache] = useState<Record<number, WpPost[]>>({});
+  const [categoryLoading, setCategoryLoading] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<WpCategory | null>(null);
+  const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
+  const [detailPost, setDetailPost] = useState<WpPost | null>(null);
+  const [activeTab, setActiveTab] = useState<TabKey>("home");
+  const [dailyPosts, setDailyPosts] = useState<WpPost[] | null>(null);
+  const [dailyLoading, setDailyLoading] = useState(false);
+  const [query, setQuery] = useState("");
+  const [selectedEditionDate, setSelectedEditionDate] = useState(() => new Date());
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [transitionDirection, setTransitionDirection] = useState<1 | -1>(1);
+  const categoryRequestId = useRef(0);
+
+  const visibleFeed = selectedCategory ? categoryPosts : posts;
+  const lead = visibleFeed[0] ?? posts[0];
+
+  const searchedPosts = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) {
+      return posts;
+    }
+
+    return posts.filter((post) => {
+      const haystack = `${postTitle(post)} ${postExcerpt(post)}`.toLowerCase();
+      return haystack.includes(normalized);
+    });
+  }, [posts, query]);
+
+  const stickyHeaderIndices = activeTab === "home" || activeTab === "briefing" ? [1] : undefined;
+
+  const loadHome = useCallback(async () => {
+    const [nextPosts, nextCategories] = await Promise.all([fetchPosts(), fetchCategories()]);
+    setPosts(nextPosts);
+    setCategories(nextCategories.filter((category) => category.count > 0));
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    setError(null);
+    try {
+      await loadHome();
+      if (selectedCategory) {
+        const nextCategoryPosts = await fetchPostsByCategory(selectedCategory.id);
+        setCategoryPosts(nextCategoryPosts);
+        setCategoryCache((current) => ({ ...current, [selectedCategory.id]: nextCategoryPosts }));
+      }
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not refresh news.");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadHome, selectedCategory]);
+
+  const getCategoryIndex = useCallback(
+    (category: WpCategory | null) => {
+      if (!category) {
+        return 0;
+      }
+
+      const index = categories.findIndex((item) => item.id === category.id);
+      return index >= 0 ? index + 1 : 0;
+    },
+    [categories],
+  );
+
+  const openCategory = useCallback(async (category: WpCategory | null) => {
+    const currentIndex = getCategoryIndex(selectedCategory);
+    const nextIndex = getCategoryIndex(category);
+    if (currentIndex === nextIndex) {
+      return;
+    }
+
+    categoryRequestId.current += 1;
+    const requestId = categoryRequestId.current;
+
+    setTransitionDirection(nextIndex >= currentIndex ? 1 : -1);
+    setSelectedCategory(category);
+    setError(null);
+    setActiveTab("home");
+
+    if (!category) {
+      setCategoryLoading(false);
+      setCategoryPosts([]);
+      return;
+    }
+
+    const cachedPosts = categoryCache[category.id];
+    if (cachedPosts) {
+      setCategoryLoading(false);
+      setCategoryPosts(cachedPosts);
+      return;
+    }
+
+    setCategoryLoading(true);
+    setCategoryPosts([]);
+    try {
+      const nextPosts = await fetchPostsByCategory(category.id);
+      if (requestId !== categoryRequestId.current) {
+        return;
+      }
+      setCategoryCache((current) => ({ ...current, [category.id]: nextPosts }));
+      setCategoryPosts(nextPosts);
+    } catch (nextError) {
+      if (requestId === categoryRequestId.current) {
+        setError(nextError instanceof Error ? nextError.message : "Could not load this section.");
+      }
+    } finally {
+      if (requestId === categoryRequestId.current) {
+        setCategoryLoading(false);
+      }
+    }
+  }, [categoryCache, getCategoryIndex, selectedCategory]);
+
+  const openPost = useCallback(async (id: number) => {
+    setSelectedPostId(id);
+    setDetailLoading(true);
+    setDetailPost(null);
+    setError(null);
+
+    try {
+      setDetailPost(await fetchPost(id));
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not load the story.");
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    return subscribeToNotificationPostOpen((postId) => {
+      setActiveTab("home");
+      void openPost(postId);
+    });
+  }, [openPost]);
+
+  const loadEditionDate = useCallback(async (date: Date) => {
+    setSelectedEditionDate(date);
+    setDailyLoading(true);
+    setError(null);
+
+    try {
+      setDailyPosts(await fetchPostsByDate(date));
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not load this edition.");
+      setDailyPosts([]);
+    } finally {
+      setDailyLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function load() {
+      try {
+        const [nextPosts, nextCategories] = await Promise.all([fetchPosts(), fetchCategories()]);
+        if (!mounted) {
+          return;
+        }
+        setPosts(nextPosts);
+        setCategories(nextCategories.filter((category) => category.count > 0));
+      } catch (nextError) {
+        if (mounted) {
+          setError(nextError instanceof Error ? nextError.message : "Could not load news.");
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void load();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const toggleTheme = () => {
+    setForcedTheme((current) => {
+      const currentName = current ?? themeName;
+      return currentName === "dark" ? "light" : "dark";
+    });
+  };
+
+  const requestNotifications = async () => {
+    setError(null);
+
+    if (!oneSignalConfigured) {
+      setError("Add EXPO_PUBLIC_ONESIGNAL_APP_ID to enable OneSignal notifications.");
+      return;
+    }
+
+    try {
+      await requestNotificationPermission();
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not enable notifications.");
+    }
+  };
+
+  if (selectedPostId) {
     return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
+      <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+        <StatusBar style={theme.name === "dark" ? "light" : "dark"} />
+        <ArticleScreen
+          error={error}
+          loading={detailLoading}
+          onBack={() => {
+            setSelectedPostId(null);
+            setDetailPost(null);
+          }}
+          onRetry={() => openPost(selectedPostId)}
+          post={detailPost}
+          theme={theme}
+        />
+      </SafeAreaView>
     );
   }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+      <StatusBar style={theme.name === "dark" ? "light" : "dark"} />
+      <View style={[styles.centered, { maxWidth: responsive.contentMaxWidth }]}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingHorizontal: responsive.contentPadding },
+          ]}
+          refreshControl={
+            <RefreshControl
+              colors={[theme.accent]}
+              onRefresh={refresh}
+              refreshing={refreshing}
+              tintColor={theme.accent}
+            />
+          }
+          showsVerticalScrollIndicator={false}
+          stickyHeaderIndices={stickyHeaderIndices}
+        >
+          <AppHeader
+            section={selectedCategory ? stripHtml(selectedCategory.name) : currentSection(activeTab)}
+            theme={theme}
+          />
+
+          <View>
+            {activeTab === "home" ? (
+              <CategoryRail
+                categories={categories}
+                contentPadding={responsive.contentPadding}
+                onSelect={openCategory}
+                selectedId={selectedCategory?.id}
+                theme={theme}
+              />
+            ) : null}
+
+            {activeTab === "briefing" ? (
+              <BriefingSearchBar query={query} setQuery={setQuery} theme={theme} />
+            ) : null}
+          </View>
+
+          {error ? <ErrorBanner message={error} onRetry={refresh} theme={theme} /> : null}
+          {loading ? <LoadingState label="Loading The Digital Star News..." theme={theme} /> : null}
+
+          {!loading && activeTab === "home" ? (
+            <HomeScreen
+              categories={categories}
+              feed={visibleFeed}
+              feedKey={`${selectedCategory?.id ?? "top"}-${lead?.id ?? "none"}`}
+              isCategoryLoading={categoryLoading}
+              lead={lead}
+              onOpenPost={openPost}
+              selectedCategory={selectedCategory}
+              theme={theme}
+              transitionDirection={transitionDirection}
+            />
+          ) : null}
+
+          {!loading && activeTab === "briefing" ? (
+            <BriefingScreen
+              categories={categories}
+              onOpenCategory={(category) => void openCategory(category)}
+              onOpenPost={openPost}
+              posts={searchedPosts}
+              theme={theme}
+            />
+          ) : null}
+
+          {!loading && activeTab === "epaper" ? (
+            <EpaperScreen
+              lead={(dailyPosts ?? posts)[0]}
+              layout={responsive}
+              loading={dailyLoading}
+              onSelectDate={(date) => void loadEditionDate(date)}
+              posts={dailyPosts ?? posts}
+              selectedDate={selectedEditionDate}
+              theme={theme}
+            />
+          ) : null}
+
+          {!loading && activeTab === "profile" ? (
+            <ProfileScreen
+              notificationsConfigured={oneSignalConfigured}
+              onRequestNotifications={() => void requestNotifications()}
+              onToggleTheme={toggleTheme}
+              theme={theme}
+              themeName={themeName}
+            />
+          ) : null}
+        </ScrollView>
+
+      </View>
+      <BottomNav
+        activeTab={activeTab}
+        maxWidth={responsive.contentMaxWidth - responsive.contentPadding * 2}
+        onChange={setActiveTab}
+        theme={theme}
+      />
+    </SafeAreaView>
   );
 }
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
+function currentSection(tab: TabKey) {
+  switch (tab) {
+    case "briefing":
+      return "Briefing";
+    case "epaper":
+      return "E-paper";
+    case "profile":
+      return "myDST";
+    default:
+      return "Top Stories";
+  }
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safe: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
   },
-  safeArea: {
+  centered: {
+    alignSelf: "center",
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    width: "100%",
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  content: {
+    paddingBottom: layout.bottomNavHeight + 28,
   },
 });

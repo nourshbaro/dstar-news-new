@@ -1,65 +1,60 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
+export type ThemeName = "light" | "dark";
 
-import '@/global.css';
+export type AppTheme = {
+  name: ThemeName;
+  bg: string;
+  panel: string;
+  panelAlt: string;
+  text: string;
+  muted: string;
+  faint: string;
+  line: string;
+  accent: string;
+  accentText: string;
+  dangerBg: string;
+  dangerBorder: string;
+  imageBg: string;
+  paper: string;
+};
 
-import { Platform } from 'react-native';
-
-export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-  },
+export const themes: Record<ThemeName, AppTheme> = {
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    name: "dark",
+    bg: "#000000",
+    panel: "#0D0D0D",
+    panelAlt: "#151515",
+    text: "#FFFFFF",
+    muted: "#A8A8A8",
+    faint: "#767676",
+    line: "#252525",
+    accent: "#004DFF",
+    accentText: "#FFFFFF",
+    dangerBg: "#120000",
+    dangerBorder: "#3D1515",
+    imageBg: "#1B1B1B",
+    paper: "#FFFFFF",
   },
-} as const;
-
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
-
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
+  light: {
+    name: "light",
+    bg: "#FFFFFF",
+    panel: "#FFFFFF",
+    panelAlt: "#F4F4F4",
+    text: "#000000",
+    muted: "#4E4E4E",
+    faint: "#777777",
+    line: "#E1E1E1",
+    accent: "#004DFF",
+    accentText: "#FFFFFF",
+    dangerBg: "#FFF3F3",
+    dangerBorder: "#F0B7B7",
+    imageBg: "#EEEEEE",
+    paper: "#FFFFFF",
   },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
+};
 
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
-} as const;
-
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+export const layout = {
+  pagePadding: 16,
+  bottomNavHeight: 74,
+  maxPhoneWidth: 430,
+  maxTabletWidth: 1040,
+};

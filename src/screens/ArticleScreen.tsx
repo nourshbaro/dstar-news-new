@@ -1,0 +1,150 @@
+import { ErrorBanner, LoadingState } from "@/components/StatusStates";
+import { SerifText } from "@/components/Themed";
+import { AppTheme } from "@/constants/theme";
+import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
+import { WpPost } from "@/types/wordpress";
+import { formatDate, postBody, postImage, postTitle } from "@/utils/content";
+import { Image } from "expo-image";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+export function ArticleScreen({
+  error,
+  loading,
+  onBack,
+  onRetry,
+  post,
+  theme,
+}: {
+  error: string | null;
+  loading: boolean;
+  onBack: () => void;
+  onRetry: () => void;
+  post: WpPost | null;
+  theme: AppTheme;
+}) {
+  const image = postImage(post ?? undefined);
+  const responsive = useResponsiveLayout();
+
+  return (
+    <ScrollView
+      contentContainerStyle={[
+        styles.content,
+        {
+          backgroundColor: theme.bg,
+          paddingHorizontal: responsive.contentPadding,
+        },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={[styles.articleShell, { maxWidth: responsive.isTablet ? 820 : 680 }]}>
+      <View style={styles.header}>
+        <Pressable onPress={onBack} style={[styles.back, { backgroundColor: theme.panelAlt }]}>
+          <Text style={[styles.backText, { color: theme.text }]}>‹ Back</Text>
+        </Pressable>
+        <SerifText style={[styles.brand, { color: theme.text }]}>THE DIGITAL STAR</SerifText>
+      </View>
+
+      {loading ? <LoadingState label="Opening story..." theme={theme} /> : null}
+      {error && !loading ? <ErrorBanner message={error} onRetry={onRetry} theme={theme} /> : null}
+
+      {post && !loading ? (
+        <View>
+          <Text style={[styles.meta, { color: theme.accent }]}>{formatDate(post.date)}</Text>
+          <SerifText style={[styles.title, { color: theme.text }]}>{postTitle(post)}</SerifText>
+          <View style={styles.actions}>
+            {["Summarise", "Listen", "Share"].map((action) => (
+              <View key={action} style={[styles.action, { backgroundColor: theme.panel, borderColor: theme.line }]}>
+                <Text style={[styles.actionText, { color: theme.text }]}>{action}</Text>
+              </View>
+            ))}
+          </View>
+          {image ? (
+            <Image
+              accessibilityLabel={postTitle(post)}
+              cachePolicy="memory-disk"
+              contentFit="cover"
+              source={image}
+              style={[styles.image, { backgroundColor: theme.imageBg }]}
+              transition={250}
+            />
+          ) : null}
+          <Text style={[styles.byline, { color: theme.muted }]}>By The Digital Star News desk</Text>
+          <Text style={[styles.article, { color: theme.text }]}>{postBody(post)}</Text>
+        </View>
+      ) : null}
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    paddingBottom: 36,
+    paddingTop: 16,
+  },
+  articleShell: {
+    alignSelf: "center",
+    width: "100%",
+  },
+  header: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 18,
+  },
+  back: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  backText: {
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  brand: {
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  meta: {
+    fontSize: 11,
+    fontWeight: "900",
+    marginBottom: 8,
+    textTransform: "uppercase",
+  },
+  title: {
+    fontSize: 30,
+    fontWeight: "900",
+    lineHeight: 36,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 14,
+  },
+  action: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  actionText: {
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  image: {
+    borderRadius: 8,
+    height: 244,
+    marginTop: 18,
+    width: "100%",
+  },
+  byline: {
+    fontSize: 12,
+    fontWeight: "800",
+    marginTop: 12,
+  },
+  article: {
+    fontSize: 17,
+    lineHeight: 27,
+    marginTop: 12,
+  },
+});
