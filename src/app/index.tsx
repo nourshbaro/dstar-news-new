@@ -6,7 +6,7 @@ import { EditionDatePicker } from "@/components/EditionDatePicker";
 import { ErrorBanner, LoadingState } from "@/components/StatusStates";
 import { layout, ThemeName, themes } from "@/constants/theme";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
-import { fetchCategories, fetchPost, fetchPosts, fetchPostsByCategory, fetchPostsByDate } from "@/services/wordpress";
+import { fetchCategories, fetchPlaylist, fetchPost, fetchPosts, fetchPostsByCategory, fetchPostsByDate } from "@/services/wordpress";
 import {
   oneSignalConfigured,
   requestNotificationPermission,
@@ -17,7 +17,9 @@ import { BriefingScreen } from "@/screens/BriefingScreen";
 import { EpaperScreen } from "@/screens/EpaperScreen";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { ProfileScreen } from "@/screens/ProfileScreen";
+import { TVScreen, TVWatchScreen } from "@/screens/TVScreen";
 import { TabKey } from "@/types/navigation";
+import { TvVideo } from "@/types/tv";
 import { WpCategory, WpPost } from "@/types/wordpress";
 import { postExcerpt, postTitle, stripHtml } from "@/utils/content";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -46,6 +48,11 @@ export default function Index() {
   const [activeTab, setActiveTab] = useState<TabKey>("home");
   const [dailyPosts, setDailyPosts] = useState<WpPost[] | null>(null);
   const [dailyLoading, setDailyLoading] = useState(false);
+  const [tvVideos, setTvVideos] = useState<TvVideo[]>([]);
+  const [tvNextPageToken, setTvNextPageToken] = useState<string | null>(null);
+  const [tvLoading, setTvLoading] = useState(false);
+  const [tvLoaded, setTvLoaded] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<TvVideo | null>(null);
   const [query, setQuery] = useState("");
   const [selectedEditionDate, setSelectedEditionDate] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
@@ -104,10 +111,33 @@ export default function Index() {
     setCategories(nextCategories.filter((category) => category.count > 0));
   }, []);
 
+  const loadPlaylist = useCallback(async (pageToken?: string | null) => {
+    setTvLoading(true);
+    setError(null);
+
+    try {
+      const nextPlaylist = await fetchPlaylist(pageToken);
+      setTvVideos((current) =>
+        pageToken ? [...current, ...nextPlaylist.items] : nextPlaylist.items,
+      );
+      setTvNextPageToken(nextPlaylist.nextPageToken);
+      setTvLoaded(true);
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not load DSTAR TV.");
+    } finally {
+      setTvLoading(false);
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
     setError(null);
     try {
+      if (activeTab === "tv") {
+        await loadPlaylist();
+        return;
+      }
+
       await loadHome();
       if (selectedCategory) {
         const nextCategoryPosts = await fetchPostsByCategory(selectedCategory.id);
@@ -119,7 +149,7 @@ export default function Index() {
     } finally {
       setRefreshing(false);
     }
-  }, [loadHome, selectedCategory]);
+  }, [activeTab, loadHome, loadPlaylist, selectedCategory]);
 
   const getCategoryIndex = useCallback(
     (category: WpCategory | null) => {
@@ -303,6 +333,13 @@ export default function Index() {
     }
   };
 
+  const changeTab = (tab: TabKey) => {
+    setActiveTab(tab);
+    if (tab === "tv" && !tvLoaded && !tvLoading) {
+      void loadPlaylist();
+    }
+  };
+
   if (selectedPostId) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
@@ -317,6 +354,21 @@ export default function Index() {
           onRetry={() => openPost(selectedPostId)}
           post={detailPost}
           theme={theme}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  if (selectedVideo) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
+        <StatusBar style={theme.name === "dark" ? "light" : "dark"} />
+        <TVWatchScreen
+          onBack={() => {
+            setSelectedVideo(null);
+          }}
+          theme={theme}
+          video={selectedVideo}
         />
       </SafeAreaView>
     );
@@ -399,6 +451,16 @@ export default function Index() {
             />
           ) : null}
 
+          {activeTab === "tv" ? (
+            <TVScreen
+              loading={tvLoading}
+              onLoadMore={tvNextPageToken ? () => void loadPlaylist(tvNextPageToken) : undefined}
+              onOpenVideo={setSelectedVideo}
+              theme={theme}
+              videos={tvVideos}
+            />
+          ) : null}
+
           {!loading && activeTab === "epaper" ? (
             <EpaperScreen
               lead={selectedEditionDate ? dailyPosts?.[0] : posts[0]}
@@ -425,7 +487,7 @@ export default function Index() {
       <BottomNav
         activeTab={activeTab}
         maxWidth={responsive.contentMaxWidth - responsive.contentPadding * 2}
-        onChange={setActiveTab}
+        onChange={changeTab}
         theme={theme}
       />
     </SafeAreaView>
@@ -436,6 +498,8 @@ function currentSection(tab: TabKey) {
   switch (tab) {
     case "briefing":
       return "Briefing";
+    case "tv":
+      return "TV";
     case "epaper":
       return "E-paper";
     case "profile":

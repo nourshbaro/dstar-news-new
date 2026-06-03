@@ -1,8 +1,9 @@
-import { WORDPRESS_API_URL } from "@/constants/config";
+import { APP_API_URL, WORDPRESS_API_URL } from "@/constants/config";
+import { PlaylistResponse } from "@/types/tv";
 import { WpCategory, WpPost } from "@/types/wordpress";
 
-async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${WORDPRESS_API_URL}${path}`);
+async function getJson<T>(baseUrl: string, path: string): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`);
   if (!response.ok) {
     throw new Error(`Request failed with ${response.status}`);
   }
@@ -11,19 +12,19 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export function fetchPosts(limit = 24) {
-  return getJson<WpPost[]>(`/posts?_embed=1&per_page=${limit}`);
+  return getJson<WpPost[]>(WORDPRESS_API_URL, `/posts?_embed=1&per_page=${limit}`);
 }
 
 export function fetchPost(id: number) {
-  return getJson<WpPost>(`/posts/${id}?_embed=1`);
+  return getJson<WpPost>(WORDPRESS_API_URL, `/posts/${id}?_embed=1`);
 }
 
 export function fetchCategories(limit = 100) {
-  return getJson<WpCategory[]>(`/categories?per_page=${limit}`);
+  return getJson<WpCategory[]>(WORDPRESS_API_URL, `/categories?per_page=${limit}`);
 }
 
 export function fetchPostsByCategory(categoryId: number, limit = 18) {
-  return getJson<WpPost[]>(`/posts?categories=${categoryId}&_embed=1&per_page=${limit}`);
+  return getJson<WpPost[]>(WORDPRESS_API_URL, `/posts?categories=${categoryId}&_embed=1&per_page=${limit}`);
 }
 
 export function fetchPostsByDate(date: Date, limit = 24) {
@@ -34,6 +35,12 @@ export function fetchPostsByDate(date: Date, limit = 24) {
   before.setHours(23, 59, 59, 999);
 
   return getJson<WpPost[]>(
+    WORDPRESS_API_URL,
     `/posts?_embed=1&per_page=${limit}&after=${after.toISOString()}&before=${before.toISOString()}`,
   );
+}
+
+export function fetchPlaylist(pageToken?: string | null) {
+  const query = pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : "";
+  return getJson<PlaylistResponse>(APP_API_URL, `/playlist${query}`);
 }
