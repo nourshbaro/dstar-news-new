@@ -6,8 +6,7 @@ import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import { TvVideo } from "@/types/tv";
 import { formatDate } from "@/utils/content";
 import { Image } from "expo-image";
-import * as WebBrowser from "expo-web-browser";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 const GRID_GAP = 12;
 
@@ -63,11 +62,15 @@ export function TVScreen({
 
 export function TVWatchScreen({
   onBack,
+  onRefresh,
   theme,
+  refreshing = false,
   video,
 }: {
   onBack: () => void;
+  onRefresh?: () => void;
   theme: AppTheme;
+  refreshing?: boolean;
   video: TvVideo;
 }) {
   const youtubeUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
@@ -83,6 +86,16 @@ export function TVWatchScreen({
           paddingVertical: responsive.isTablet ? 22 : 14,
         },
       ]}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            colors={[theme.accent]}
+            onRefresh={onRefresh}
+            refreshing={refreshing}
+            tintColor={theme.accent}
+          />
+        ) : undefined
+      }
       showsVerticalScrollIndicator={false}
     >
       <View

@@ -133,23 +133,52 @@ export default function Index() {
     setRefreshing(true);
     setError(null);
     try {
-      if (activeTab === "tv") {
-        await loadPlaylist();
-        return;
+      const refreshTasks: Promise<unknown>[] = [loadHome()];
+
+      if (selectedCategory) {
+        refreshTasks.push(
+          fetchPostsByCategory(selectedCategory.id).then((nextCategoryPosts) => {
+            setCategoryPosts(nextCategoryPosts);
+            setCategoryCache((current) => ({
+              ...current,
+              [selectedCategory.id]: nextCategoryPosts,
+            }));
+          }),
+        );
       }
 
-      await loadHome();
-      if (selectedCategory) {
-        const nextCategoryPosts = await fetchPostsByCategory(selectedCategory.id);
-        setCategoryPosts(nextCategoryPosts);
-        setCategoryCache((current) => ({ ...current, [selectedCategory.id]: nextCategoryPosts }));
+      if (selectedEditionDate) {
+        refreshTasks.push(
+          fetchPostsByDate(selectedEditionDate).then((nextDailyPosts) => {
+            setDailyPosts(nextDailyPosts);
+          }),
+        );
       }
+
+      if (activeTab === "tv" || tvLoaded) {
+        refreshTasks.push(loadPlaylist());
+      }
+
+      await Promise.all(refreshTasks);
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Could not refresh news.");
     } finally {
       setRefreshing(false);
     }
-  }, [activeTab, loadHome, loadPlaylist, selectedCategory]);
+  }, [activeTab, loadHome, loadPlaylist, selectedCategory, selectedEditionDate, tvLoaded]);
+
+  const refreshPost = useCallback(async (id: number) => {
+    setRefreshing(true);
+    setError(null);
+
+    try {
+      setDetailPost(await fetchPost(id));
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not refresh the story.");
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
 
   const getCategoryIndex = useCallback(
     (category: WpCategory | null) => {
@@ -351,8 +380,10 @@ export default function Index() {
             setSelectedPostId(null);
             setDetailPost(null);
           }}
+          onRefresh={() => void refreshPost(selectedPostId)}
           onRetry={() => openPost(selectedPostId)}
           post={detailPost}
+          refreshing={refreshing}
           theme={theme}
         />
       </SafeAreaView>
@@ -367,6 +398,8 @@ export default function Index() {
           onBack={() => {
             setSelectedVideo(null);
           }}
+          onRefresh={() => void refresh()}
+          refreshing={refreshing}
           theme={theme}
           video={selectedVideo}
         />

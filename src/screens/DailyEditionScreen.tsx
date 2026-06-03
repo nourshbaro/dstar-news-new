@@ -3,25 +3,42 @@ import { SerifText } from "@/components/Themed";
 import { AppTheme } from "@/constants/theme";
 import { WpPost } from "@/types/wordpress";
 import { formatEditionDate } from "@/utils/content";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 export function DailyEditionScreen({
   date,
   onBack,
   onOpenPost,
+  onRefresh,
   posts,
+  refreshing = false,
   theme,
 }: {
   date: Date;
   onBack: () => void;
   onOpenPost: (id: number) => void;
+  onRefresh?: () => void;
   posts: WpPost[];
+  refreshing?: boolean;
   theme: AppTheme;
 }) {
   const lead = posts[0];
 
   return (
-    <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.bg }]} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={[styles.content, { backgroundColor: theme.bg }]}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            colors={[theme.accent]}
+            onRefresh={onRefresh}
+            refreshing={refreshing}
+            tintColor={theme.accent}
+          />
+        ) : undefined
+      }
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.header}>
         <Pressable onPress={onBack} style={[styles.back, { backgroundColor: theme.panelAlt }]}>
           <Text style={[styles.backText, { color: theme.text }]}>‹ E-paper</Text>

@@ -5,7 +5,7 @@
     "slug": "dstar-news",
     "version": "2.0.0",
     "orientation": "default",
-    "icon": "./assets/images/logo-01.png",
+    "icon": "./assets/images/android-dark.png",
     "scheme": "dstarnews",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -33,7 +33,7 @@
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
-        "foregroundImage": "./assets/images/logo-01.png"
+        "foregroundImage": "./assets/images/android-dark.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -45,7 +45,7 @@
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/ios-dark.png"
     },
     "plugins": [
       [
@@ -64,12 +64,12 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",
-          "image": "./assets/images/aswad-02.png",
+          "image": "./assets/images/ios-light.png",
           "imageWidth": 320,
           "resizeMode": "contain",
           "dark": {
             "backgroundColor": "#000000",
-            "image": "./assets/images/abyad-05.png"
+            "image": "./assets/images/ios-dark.png"
           }
         }
       ]

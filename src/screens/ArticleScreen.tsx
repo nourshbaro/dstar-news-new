@@ -13,21 +13,25 @@ import {
   postTitle,
 } from "@/utils/content";
 import { Image } from "expo-image";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 export function ArticleScreen({
   error,
   loading,
   onBack,
+  onRefresh,
   onRetry,
   post,
+  refreshing = false,
   theme,
 }: {
   error: string | null;
   loading: boolean;
   onBack: () => void;
+  onRefresh?: () => void;
   onRetry: () => void;
   post: WpPost | null;
+  refreshing?: boolean;
   theme: AppTheme;
 }) {
   const image = postImage(post ?? undefined);
@@ -45,6 +49,16 @@ export function ArticleScreen({
           paddingHorizontal: responsive.contentPadding,
         },
       ]}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            colors={[theme.accent]}
+            onRefresh={onRefresh}
+            refreshing={refreshing}
+            tintColor={theme.accent}
+          />
+        ) : undefined
+      }
       showsVerticalScrollIndicator={false}
     >
       <View style={[styles.articleShell, { maxWidth: responsive.isTablet ? 820 : 680 }]}>
