@@ -21,7 +21,7 @@ export function EpaperHtmlView({
 
       const nextHeight = Number(event.data.height);
       if (Number.isFinite(nextHeight) && nextHeight > 0) {
-        setDocumentHeight(Math.max(600, Math.ceil(nextHeight)));
+        setDocumentHeight(Math.max(320, Math.ceil(nextHeight)));
       }
     };
 
@@ -68,11 +68,14 @@ function withHeightReporter(html: string, frameId: string) {
         function scalePaper() {
           var page = document.querySelector('.paper-page');
           if (!page) return 1;
-          var available = Math.max(320, window.innerWidth);
-          var scale = Math.min(1, available / baseWidth);
+          var availableWidth = Math.max(320, window.innerWidth);
+          var scale = Math.min(1, availableWidth / baseWidth);
           page.style.transform = 'scale(' + scale + ')';
+          page.style.width = baseWidth + 'px';
           page.style.height = 'auto';
           document.body.style.height = Math.ceil(page.scrollHeight * scale) + 'px';
+          document.documentElement.style.overflow = 'hidden';
+          document.body.style.overflow = 'hidden';
           return scale;
         }
         function sendHeight() {

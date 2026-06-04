@@ -10,6 +10,8 @@ export function enhanceEpaperHtml(html: string, logoSrc?: string) {
 
       html {
         background: #d8d8d8;
+        overflow-x: hidden;
+        width: 100%;
       }
 
       body {
@@ -18,8 +20,10 @@ export function enhanceEpaperHtml(html: string, logoSrc?: string) {
         font-family: Georgia, "Times New Roman", serif;
         margin: 0 !important;
         min-height: 100vh;
+        overflow-x: hidden;
         overflow-wrap: anywhere;
         padding: 0 !important;
+        width: 100%;
       }
 
       .paper-page {
@@ -524,11 +528,27 @@ export function enhanceEpaperHtml(html: string, logoSrc?: string) {
   const reflowedHtml = prepareImageMarkup(wrapPaperPage(insertFrontStrip(reflowLeadImages(html))));
   const htmlWithLogo = logoMarkup ? insertLogo(reflowedHtml, logoMarkup) : reflowedHtml;
 
-  if (htmlWithLogo.includes("</head>")) {
-    return htmlWithLogo.replace("</head>", `${style}</head>`);
+  const htmlWithViewport = ensureViewportMeta(htmlWithLogo);
+
+  if (htmlWithViewport.includes("</head>")) {
+    return htmlWithViewport.replace("</head>", `${style}</head>`);
   }
 
-  return `${style}${htmlWithLogo}`;
+  return `${style}${htmlWithViewport}`;
+}
+
+function ensureViewportMeta(html: string) {
+  if (/<meta\s+[^>]*name=(["'])viewport\1/i.test(html)) {
+    return html;
+  }
+
+  const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">';
+
+  if (html.includes("<head>")) {
+    return html.replace("<head>", `<head>${viewport}`);
+  }
+
+  return `${viewport}${html}`;
 }
 
 function prepareImageMarkup(html: string) {

@@ -16,20 +16,25 @@ export function EpaperHtmlView({
   const handleMessage = (event: WebViewMessageEvent) => {
     const nextHeight = Number(event.nativeEvent.data);
     if (Number.isFinite(nextHeight) && nextHeight > 0) {
-      setDocumentHeight(Math.max(600, Math.ceil(nextHeight)));
+      setDocumentHeight(Math.max(320, Math.ceil(nextHeight)));
     }
   };
 
   return (
     <WebView
       automaticallyAdjustContentInsets={false}
+      bounces={false}
+      builtInZoomControls={false}
+      displayZoomControls={false}
       injectedJavaScript={heightScript}
       javaScriptEnabled
       onMessage={handleMessage}
       originWhitelist={["*"]}
+      scalesPageToFit={false}
       scrollEnabled={false}
       source={{ html: enhanceEpaperHtml(html, logoSrc) }}
       style={[styles.webview, { height: documentHeight }]}
+      textZoom={100}
     />
   );
 }
@@ -40,10 +45,14 @@ const heightScript = `
     function scalePaper() {
       var page = document.querySelector('.paper-page');
       if (!page) return 1;
-      var available = Math.max(320, window.innerWidth);
-      var scale = Math.min(1, available / baseWidth);
+      var viewport = document.documentElement;
+      var availableWidth = Math.max(320, viewport ? viewport.clientWidth : window.innerWidth);
+      var scale = Math.min(1, availableWidth / baseWidth);
       page.style.transform = 'scale(' + scale + ')';
+      page.style.width = baseWidth + 'px';
       document.body.style.height = Math.ceil(page.scrollHeight * scale) + 'px';
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
       return scale;
     }
     function sendHeight() {
