@@ -33,8 +33,12 @@ export type WpPost = {
   date: string;
   link: string;
   title: { rendered: string };
+  subtitle?: string | { rendered?: string };
   excerpt: { rendered: string };
   content?: { rendered: string };
+  acf?: {
+    subtitle?: string;
+  };
   categories: number[];
   _embedded?: {
     author?: WpAuthor[];

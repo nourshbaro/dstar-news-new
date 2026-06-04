@@ -5,10 +5,11 @@ import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import { WpPost } from "@/types/wordpress";
 import {
   formatDate,
+  postArticleBlocks,
   postAuthor,
-  postBody,
   postImage,
   postImageAlt,
+  postSubtitle,
   postTerms,
   postTitle,
 } from "@/utils/content";
@@ -39,6 +40,8 @@ export function ArticleScreen({
   const categories = postTerms(post ?? undefined, "category");
   const categoryLabel = categories.map((item) => item.name).join(", ");
   const responsive = useResponsiveLayout();
+  const subtitle = postSubtitle(post ?? undefined);
+  const articleBlocks = postArticleBlocks(post ?? undefined);
 
   return (
     <ScrollView
@@ -78,6 +81,7 @@ export function ArticleScreen({
             {[categoryLabel, formatDate(post.date)].filter(Boolean).join(" | ")}
           </Text>
           <SerifText style={[styles.title, { color: theme.text }]}>{postTitle(post)}</SerifText>
+          {subtitle ? <Text style={[styles.subtitle, { color: theme.muted }]}>{subtitle}</Text> : null}
           {categories.length ? (
             <View style={styles.actions}>
               {categories.map((item) => (
@@ -98,7 +102,19 @@ export function ArticleScreen({
             />
           ) : null}
           {author ? <Text style={[styles.byline, { color: theme.muted }]}>By {author}</Text> : null}
-          <Text style={[styles.article, { color: theme.text }]}>{postBody(post)}</Text>
+          <View style={styles.articleBlocks}>
+            {articleBlocks.map((block, index) =>
+              block.type === "heading" ? (
+                <SerifText key={`${block.type}-${index}`} style={[styles.articleHeading, { color: theme.text }]}>
+                  {block.text}
+                </SerifText>
+              ) : (
+                <Text key={`${block.type}-${index}`} style={[styles.article, { color: theme.text }]}>
+                  {block.text}
+                </Text>
+              ),
+            )}
+          </View>
         </View>
       ) : null}
       </View>
@@ -145,6 +161,12 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     lineHeight: 36,
   },
+  subtitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    lineHeight: 24,
+    marginTop: 10,
+  },
   actions: {
     flexDirection: "row",
     gap: 8,
@@ -171,9 +193,18 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 12,
   },
+  articleBlocks: {
+    marginTop: 12,
+  },
   article: {
     fontSize: 17,
     lineHeight: 27,
-    marginTop: 12,
+    marginTop: 10,
+  },
+  articleHeading: {
+    fontSize: 24,
+    fontWeight: "900",
+    lineHeight: 29,
+    marginTop: 24,
   },
 });

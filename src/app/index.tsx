@@ -1,11 +1,22 @@
 import { AppHeader } from "@/components/AppHeader";
-import { BriefingSearchBar } from "@/components/BriefingSearchBar";
 import { BottomNav } from "@/components/BottomNav";
+import { BriefingSearchBar } from "@/components/BriefingSearchBar";
 import { CategoryRail } from "@/components/CategoryRail";
 import { EditionDatePicker } from "@/components/EditionDatePicker";
 import { ErrorBanner, LoadingState } from "@/components/StatusStates";
 import { layout, ThemeName, themes } from "@/constants/theme";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
+import { ArticleScreen } from "@/screens/ArticleScreen";
+import { BriefingScreen } from "@/screens/BriefingScreen";
+import { EpaperScreen } from "@/screens/EpaperScreen";
+import { HomeScreen } from "@/screens/HomeScreen";
+import { ProfileScreen } from "@/screens/ProfileScreen";
+import { TVScreen, TVWatchScreen } from "@/screens/TVScreen";
+import {
+  oneSignalConfigured,
+  requestNotificationPermission,
+  subscribeToNotificationPostOpen,
+} from "@/services/notifications";
 import {
   fetchCategories,
   fetchEpaperDates,
@@ -15,23 +26,13 @@ import {
   fetchPosts,
   fetchPostsByCategory,
 } from "@/services/wordpress";
-import {
-  oneSignalConfigured,
-  requestNotificationPermission,
-  subscribeToNotificationPostOpen,
-} from "@/services/notifications";
-import { ArticleScreen } from "@/screens/ArticleScreen";
-import { BriefingScreen } from "@/screens/BriefingScreen";
-import { EpaperScreen } from "@/screens/EpaperScreen";
-import { HomeScreen } from "@/screens/HomeScreen";
-import { ProfileScreen } from "@/screens/ProfileScreen";
-import { TVScreen, TVWatchScreen } from "@/screens/TVScreen";
 import { TabKey } from "@/types/navigation";
 import { TvVideo } from "@/types/tv";
 import { WpCategory, WpEpaperEdition, WpPost } from "@/types/wordpress";
 import { postExcerpt, postTitle, stripHtml } from "@/utils/content";
 import { extractPostIdFromUrl } from "@/utils/deepLinks";
 import { enhanceEpaperHtml } from "@/utils/epaperHtml";
+import { imageSourceToDataUri, inlineImagesInHtml } from "@/utils/imageDataUri";
 import { saveEpaperPdf } from "@/utils/pdfExport";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Asset } from "expo-asset";
@@ -503,7 +504,14 @@ export default function Index() {
 
     setEpaperExporting(true);
     try {
-      const printableHtml = enhanceEpaperHtml(epaperEdition.html, mastheadLogo.uri);
+      await mastheadLogo.downloadAsync();
+      const mastheadLogoSrc =
+        (await imageSourceToDataUri(mastheadLogo.localUri ?? mastheadLogo.uri)) ??
+        mastheadLogo.localUri ??
+        mastheadLogo.uri;
+      const printableHtml = await inlineImagesInHtml(
+        enhanceEpaperHtml(epaperEdition.html, mastheadLogoSrc),
+      );
 
       if (Platform.OS === "web") {
         const saved = await saveEpaperPdf(printableHtml, epaperEdition.title || "DSTAR e-paper");

@@ -28,6 +28,7 @@ export function EpaperHtmlView({
       displayZoomControls={false}
       injectedJavaScript={heightScript}
       javaScriptEnabled
+      key={`${html.length}-${logoSrc?.slice(0, 48) ?? "no-logo"}`}
       onMessage={handleMessage}
       originWhitelist={["*"]}
       scalesPageToFit={false}

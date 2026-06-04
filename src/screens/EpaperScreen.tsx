@@ -1,7 +1,9 @@
 import { EmptyState, LoadingState } from "@/components/StatusStates";
 import { AppTheme } from "@/constants/theme";
 import { WpEpaperEdition } from "@/types/wordpress";
+import { imageSourceToDataUri } from "@/utils/imageDataUri";
 import { Asset } from "expo-asset";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { EpaperHtmlView } from "./EpaperHtmlView";
 
@@ -19,6 +21,31 @@ export function EpaperScreen({
   theme: AppTheme;
 }) {
   const hasEdition = Boolean(edition?.found && edition.html);
+  const [mastheadLogoSrc, setMastheadLogoSrc] = useState(mastheadLogo.uri);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadMastheadLogo() {
+      try {
+        await mastheadLogo.downloadAsync();
+        const dataUri = await imageSourceToDataUri(mastheadLogo.localUri ?? mastheadLogo.uri);
+        if (mounted && dataUri) {
+          setMastheadLogoSrc(dataUri);
+        }
+      } catch {
+        if (mounted) {
+          setMastheadLogoSrc(mastheadLogo.localUri ?? mastheadLogo.uri);
+        }
+      }
+    }
+
+    void loadMastheadLogo();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <View style={styles.screen}>
@@ -60,7 +87,7 @@ export function EpaperScreen({
             >
               <EpaperHtmlView
                 html={edition?.html ?? ""}
-                logoSrc={mastheadLogo.uri}
+                logoSrc={mastheadLogoSrc}
                 title={edition?.title ?? "E-paper edition"}
               />
             </View>

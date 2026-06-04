@@ -3,7 +3,7 @@
     "owner": "jasquare",
     "name": "DStar News",
     "slug": "dstar-news",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "orientation": "default",
     "icon": "./assets/images/android-dark.png",
     "scheme": "dstarnews",

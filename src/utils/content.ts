@@ -1,5 +1,10 @@
 import { WpPost } from "@/types/wordpress";
 
+export type ArticleBlock = {
+  text: string;
+  type: "heading" | "paragraph";
+};
+
 export function stripHtml(value?: string) {
   return decodeEntities((value ?? "").replace(/<[^>]+>/g, " "))
     .replace(/\s+/g, " ")
@@ -67,6 +72,17 @@ export function postTitle(post?: WpPost) {
   return stripHtml(post?.title.rendered);
 }
 
+export function postSubtitle(post?: WpPost) {
+  const explicitSubtitle =
+    typeof post?.subtitle === "string" ? post.subtitle : post?.subtitle?.rendered;
+  const subtitle = stripHtml(explicitSubtitle ?? post?.acf?.subtitle);
+  if (subtitle) {
+    return subtitle;
+  }
+
+  return stripHtml(firstParagraph(post?.content?.rendered));
+}
+
 export function postExcerpt(
   post?: WpPost,
   fallback = "",
@@ -85,7 +101,39 @@ export function postExcerpt(
 }
 
 export function postBody(post?: WpPost) {
-  return stripHtml(post?.content?.rendered ?? post?.excerpt.rendered);
+  const blocks = postArticleBlocks(post);
+  if (blocks.length) {
+    return blocks.map((block) => block.text).join("\n\n");
+  }
+
+  return stripHtml(post?.excerpt.rendered);
+}
+
+export function postArticleBlocks(post?: WpPost): ArticleBlock[] {
+  const rawContent = removeTableOfContents(post?.content?.rendered ?? "");
+  const content = removeSubtitleParagraph(rawContent, postSubtitle(post), hasExplicitSubtitle(post));
+  const blocks = Array.from(content.matchAll(/<(h[2-4]|p)\b[^>]*>([\s\S]*?)<\/\1>/gi))
+    .map((match) => {
+      const tag = match[1].toLowerCase();
+      const text = stripHtml(match[2]);
+
+      if (!text || isTableOfContentsText(text)) {
+        return null;
+      }
+
+      return {
+        text,
+        type: tag.startsWith("h") ? "heading" : "paragraph",
+      } satisfies ArticleBlock;
+    })
+    .filter((block): block is ArticleBlock => Boolean(block));
+
+  if (blocks.length) {
+    return blocks;
+  }
+
+  const fallback = stripHtml(content || post?.excerpt.rendered);
+  return fallback ? [{ text: fallback, type: "paragraph" }] : [];
 }
 
 export function postAuthor(post?: WpPost) {
@@ -123,4 +171,37 @@ export function postTerms(post?: WpPost, taxonomy?: string) {
 
 export function postPrimaryCategory(post?: WpPost) {
   return postTerms(post, "category")[0]?.name;
+}
+
+function firstParagraph(html?: string) {
+  return html?.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[0];
+}
+
+function removeTableOfContents(html: string) {
+  return html
+    .replace(/<div\b[^>]*\bid=(["'])ez-toc-container\1[^>]*>[\s\S]*?<\/nav>\s*<\/div>\s*<\/div>/gi, "")
+    .replace(/<div\b[^>]*\bid=(["'])ez-toc-container\1[^>]*>[\s\S]*?<\/nav>\s*<\/div>/gi, "")
+    .replace(/<div\b[^>]*\bclass=(["'])[^"']*\bez-toc-[^"']*\1[^>]*>[\s\S]*?<\/div>/gi, "");
+}
+
+function hasExplicitSubtitle(post?: WpPost) {
+  const subtitle = typeof post?.subtitle === "string" ? post.subtitle : post?.subtitle?.rendered;
+  return Boolean(stripHtml(subtitle ?? post?.acf?.subtitle));
+}
+
+function removeSubtitleParagraph(html: string, subtitle: string, hasExplicit: boolean) {
+  const first = firstParagraph(html);
+  if (!first) {
+    return html;
+  }
+
+  if (!hasExplicit || stripHtml(first) === subtitle) {
+    return html.replace(first, "");
+  }
+
+  return html;
+}
+
+function isTableOfContentsText(text: string) {
+  return text === "Table of Contents" || text === "Toggle";
 }

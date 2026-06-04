@@ -1,3 +1,5 @@
+import { inlineDocumentImages } from "./imageDataUri";
+
 const PDF_CAPTURE_SCALE = 1.2;
 const PDF_IMAGE_QUALITY = 0.88;
 const PDF_IMAGE_TIMEOUT_MS = 1500;
@@ -54,7 +56,8 @@ export async function saveEpaperPdf(html: string, title: string) {
     frameDocument.body.style.background = "#ffffff";
     frameDocument.body.style.height = "auto";
 
-    hideArticleImages(frameDocument);
+    await inlineDocumentImages(frameDocument);
+    await waitForImages(frameDocument);
     frame.style.height = `${paper.scrollHeight}px`;
 
     const canvas = await html2canvas(paper, {
@@ -190,20 +193,6 @@ function waitForFrame(frame: HTMLIFrameElement) {
   });
 }
 
-function hideArticleImages(document: Document) {
-  Array.from(document.images).forEach((image) => {
-    if (!image.classList.contains("masthead-logo")) {
-      image.remove();
-    }
-  });
-
-  document.querySelectorAll("figure, .wp-block-image").forEach((node) => {
-    if (!node.querySelector("img")) {
-      node.remove();
-    }
-  });
-}
-
 function toFileName(title: string) {
   const cleaned = title
     .trim()
@@ -212,4 +201,21 @@ function toFileName(title: string) {
     .toLowerCase();
 
   return cleaned || "dstar-epaper";
+}
+
+function waitForImages(document: Document) {
+  return Promise.all(
+    Array.from(document.images).map(
+      (image) =>
+        new Promise<void>((resolve) => {
+          if (image.complete) {
+            resolve();
+            return;
+          }
+
+          image.onload = () => resolve();
+          image.onerror = () => resolve();
+        }),
+    ),
+  );
 }
