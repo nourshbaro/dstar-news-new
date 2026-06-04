@@ -6,7 +6,15 @@ import { EditionDatePicker } from "@/components/EditionDatePicker";
 import { ErrorBanner, LoadingState } from "@/components/StatusStates";
 import { layout, ThemeName, themes } from "@/constants/theme";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
-import { fetchCategories, fetchPlaylist, fetchPost, fetchPosts, fetchPostsByCategory, fetchPostsByDate } from "@/services/wordpress";
+import {
+  fetchCategories,
+  fetchEpaperDates,
+  fetchEpaperEdition,
+  fetchPlaylist,
+  fetchPost,
+  fetchPosts,
+  fetchPostsByCategory,
+} from "@/services/wordpress";
 import {
   oneSignalConfigured,
   requestNotificationPermission,
@@ -20,15 +28,35 @@ import { ProfileScreen } from "@/screens/ProfileScreen";
 import { TVScreen, TVWatchScreen } from "@/screens/TVScreen";
 import { TabKey } from "@/types/navigation";
 import { TvVideo } from "@/types/tv";
-import { WpCategory, WpPost } from "@/types/wordpress";
+import { WpCategory, WpEpaperEdition, WpPost } from "@/types/wordpress";
 import { postExcerpt, postTitle, stripHtml } from "@/utils/content";
+import { extractPostIdFromUrl } from "@/utils/deepLinks";
+import { enhanceEpaperHtml } from "@/utils/epaperHtml";
+import { saveEpaperPdf } from "@/utils/pdfExport";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Asset } from "expo-asset";
+import * as Linking from "expo-linking";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
+import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, useColorScheme, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const THEME_STORAGE_KEY = "dstar.theme";
+const mastheadLogo = Asset.fromModule(require("../../assets/images/aswad-01.png"));
 
 export default function Index() {
   const systemScheme = useColorScheme();
@@ -46,8 +74,10 @@ export default function Index() {
   const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
   const [detailPost, setDetailPost] = useState<WpPost | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("home");
-  const [dailyPosts, setDailyPosts] = useState<WpPost[] | null>(null);
   const [dailyLoading, setDailyLoading] = useState(false);
+  const [epaperDates, setEpaperDates] = useState<string[]>([]);
+  const [epaperDatesLoading, setEpaperDatesLoading] = useState(false);
+  const [epaperEdition, setEpaperEdition] = useState<WpEpaperEdition | null>(null);
   const [tvVideos, setTvVideos] = useState<TvVideo[]>([]);
   const [tvNextPageToken, setTvNextPageToken] = useState<string | null>(null);
   const [tvLoading, setTvLoading] = useState(false);
@@ -58,9 +88,12 @@ export default function Index() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [epaperExporting, setEpaperExporting] = useState(false);
+  const [epaperScrolling, setEpaperScrolling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [transitionDirection, setTransitionDirection] = useState<1 | -1>(1);
   const categoryRequestId = useRef(0);
+  const epaperScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const visibleFeed = selectedCategory ? categoryPosts : posts;
   const lead = visibleFeed[0] ?? posts[0];
@@ -79,6 +112,7 @@ export default function Index() {
 
   const stickyHeaderIndices =
     activeTab === "home" || activeTab === "briefing" || activeTab === "epaper" ? [1] : undefined;
+  const canExportEpaper = Boolean(activeTab === "epaper" && epaperEdition?.found && epaperEdition.html && !epaperExporting);
 
   useEffect(() => {
     let mounted = true;
@@ -149,8 +183,16 @@ export default function Index() {
 
       if (selectedEditionDate) {
         refreshTasks.push(
-          fetchPostsByDate(selectedEditionDate).then((nextDailyPosts) => {
-            setDailyPosts(nextDailyPosts);
+          fetchEpaperEdition(toEpaperDateString(selectedEditionDate)).then((nextEdition) => {
+            setEpaperEdition(nextEdition);
+          }),
+        );
+      }
+
+      if (activeTab === "epaper") {
+        refreshTasks.push(
+          fetchEpaperDates().then((nextDates) => {
+            setEpaperDates(nextDates.dates);
           }),
         );
       }
@@ -263,6 +305,34 @@ export default function Index() {
   }, [openPost]);
 
   useEffect(() => {
+    const openUrl = (url: string | null) => {
+      if (!url) {
+        return;
+      }
+
+      const postId = extractPostIdFromUrl(url);
+      if (!postId) {
+        return;
+      }
+
+      setActiveTab("home");
+      void openPost(postId);
+    };
+
+    void Linking.getInitialURL().then(openUrl).catch(() => {
+      return;
+    });
+
+    const subscription = Linking.addEventListener("url", (event) => {
+      openUrl(event.url);
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [openPost]);
+
+  useEffect(() => {
     let mounted = true;
 
     async function requestStartupNotifications() {
@@ -292,18 +362,38 @@ export default function Index() {
     setError(null);
 
     try {
-      setDailyPosts(await fetchPostsByDate(date));
+      setEpaperEdition(await fetchEpaperEdition(toEpaperDateString(date)));
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Could not load this edition.");
-      setDailyPosts([]);
+      setEpaperEdition(null);
     } finally {
       setDailyLoading(false);
     }
   }, []);
 
+  const loadEpaperDates = useCallback(async (selectLatest = false) => {
+    setEpaperDatesLoading(true);
+    setError(null);
+
+    try {
+      const nextDates = await fetchEpaperDates();
+      setEpaperDates(nextDates.dates);
+
+      const latestDate = parseEpaperDate(nextDates.dates[0]);
+      if (selectLatest && latestDate) {
+        await loadEditionDate(latestDate);
+      }
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : "Could not load e-paper dates.");
+      setEpaperDates([]);
+    } finally {
+      setEpaperDatesLoading(false);
+    }
+  }, [loadEditionDate]);
+
   const clearEditionDate = useCallback(() => {
     setSelectedEditionDate(null);
-    setDailyPosts(null);
+    setEpaperEdition(null);
     setDailyLoading(false);
   }, []);
 
@@ -367,6 +457,91 @@ export default function Index() {
     if (tab === "tv" && !tvLoaded && !tvLoading) {
       void loadPlaylist();
     }
+    if (tab === "epaper" && !epaperDates.length && !epaperDatesLoading) {
+      void loadEpaperDates(!selectedEditionDate);
+    }
+  };
+
+  const markEpaperScrolling = useCallback(() => {
+    if (activeTab !== "epaper") {
+      return;
+    }
+
+    setEpaperScrolling(true);
+
+    if (epaperScrollTimer.current) {
+      clearTimeout(epaperScrollTimer.current);
+    }
+
+    epaperScrollTimer.current = setTimeout(() => {
+      setEpaperScrolling(false);
+      epaperScrollTimer.current = null;
+    }, 360);
+  }, [activeTab]);
+
+  const stopEpaperScrolling = useCallback(() => {
+    if (epaperScrollTimer.current) {
+      clearTimeout(epaperScrollTimer.current);
+      epaperScrollTimer.current = null;
+    }
+
+    setEpaperScrolling(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (epaperScrollTimer.current) {
+        clearTimeout(epaperScrollTimer.current);
+      }
+    };
+  }, []);
+
+  const exportEpaperPdf = async () => {
+    if (!epaperEdition?.html || !epaperEdition.found || epaperExporting) {
+      return;
+    }
+
+    setEpaperExporting(true);
+    try {
+      const printableHtml = enhanceEpaperHtml(epaperEdition.html, mastheadLogo.uri);
+
+      if (Platform.OS === "web") {
+        const saved = await saveEpaperPdf(printableHtml, epaperEdition.title || "DSTAR e-paper");
+        if (!saved) {
+          throw new Error("Could not create the PDF download.");
+        }
+        return;
+      }
+
+      const { uri } = await Print.printToFileAsync({
+        html: printableHtml,
+        height: 792,
+        margins: {
+          bottom: 36,
+          left: 28,
+          right: 28,
+          top: 36,
+        },
+        width: 612,
+      });
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          dialogTitle: epaperEdition.title || "DSTAR e-paper",
+          mimeType: "application/pdf",
+          UTI: "com.adobe.pdf",
+        });
+      } else {
+        Alert.alert("PDF ready", `The PDF was created at:\n${uri}`);
+      }
+    } catch (nextError) {
+      Alert.alert(
+        "Download failed",
+        nextError instanceof Error ? nextError.message : "Could not create the e-paper PDF.",
+      );
+    } finally {
+      setEpaperExporting(false);
+    }
   };
 
   if (selectedPostId) {
@@ -424,6 +599,11 @@ export default function Index() {
               tintColor={theme.accent}
             />
           }
+          onMomentumScrollEnd={activeTab === "epaper" ? stopEpaperScrolling : undefined}
+          onScroll={activeTab === "epaper" ? markEpaperScrolling : undefined}
+          onScrollBeginDrag={activeTab === "epaper" ? markEpaperScrolling : undefined}
+          onScrollEndDrag={activeTab === "epaper" ? markEpaperScrolling : undefined}
+          scrollEventThrottle={activeTab === "epaper" ? 80 : undefined}
           showsVerticalScrollIndicator={false}
           stickyHeaderIndices={stickyHeaderIndices}
         >
@@ -449,6 +629,9 @@ export default function Index() {
 
             {activeTab === "epaper" ? (
               <EditionDatePicker
+                availableDates={epaperDates}
+                key={selectedEditionDate ? toEpaperDateString(selectedEditionDate) : epaperDates[0] ?? "epaper"}
+                loading={epaperDatesLoading}
                 onClearDate={clearEditionDate}
                 onSelectDate={(date) => void loadEditionDate(date)}
                 selectedDate={selectedEditionDate}
@@ -496,10 +679,8 @@ export default function Index() {
 
           {!loading && activeTab === "epaper" ? (
             <EpaperScreen
-              lead={selectedEditionDate ? dailyPosts?.[0] : posts[0]}
-              layout={responsive}
+              edition={epaperEdition}
               loading={dailyLoading}
-              posts={selectedEditionDate ? dailyPosts ?? [] : posts}
               selectedDate={selectedEditionDate}
               theme={theme}
             />
@@ -517,6 +698,38 @@ export default function Index() {
         </ScrollView>
 
       </View>
+      {activeTab === "epaper" && epaperEdition?.found && epaperEdition.html ? (
+        <View pointerEvents={epaperScrolling ? "none" : "box-none"} style={styles.epaperExportWrap}>
+          <Pressable
+            accessibilityLabel={Platform.OS === "web" ? "Save e-paper as PDF" : "Download e-paper PDF"}
+            accessibilityRole="button"
+            disabled={!canExportEpaper}
+            onPress={() => void exportEpaperPdf()}
+            style={({ pressed }) => [
+              styles.epaperExportButton,
+              epaperScrolling ? styles.epaperExportButtonHidden : null,
+              !canExportEpaper ? styles.epaperExportButtonDisabled : null,
+              pressed && canExportEpaper ? styles.epaperExportButtonPressed : null,
+            ]}
+          >
+            {epaperExporting ? (
+              <View style={styles.epaperExportContent}>
+                <ActivityIndicator color="#FFFFFF" size="small" />
+                <Text style={styles.epaperExportText}>SAVING</Text>
+              </View>
+            ) : (
+              <View style={styles.epaperExportContent}>
+                <Text style={styles.epaperExportText}>{Platform.OS === "web" ? "SAVE as PDF" : "DOWNLOAD as PDF"}</Text>
+                <SymbolView
+                  name={{ android: "article", ios: "newspaper.fill", web: "newspaper" }}
+                  size={19}
+                  tintColor="#FFFFFF"
+                />
+              </View>
+            )}
+          </Pressable>
+        </View>
+      ) : null}
       <BottomNav
         activeTab={activeTab}
         maxWidth={responsive.contentMaxWidth - responsive.contentPadding * 2}
@@ -542,6 +755,27 @@ function currentSection(tab: TabKey) {
   }
 }
 
+function parseEpaperDate(value?: string) {
+  if (!value) {
+    return null;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) {
+    return null;
+  }
+
+  return new Date(year, month - 1, day);
+}
+
+function toEpaperDateString(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
@@ -553,5 +787,52 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: layout.bottomNavHeight + 28,
+  },
+  epaperExportWrap: {
+    alignItems: "center",
+    bottom: layout.bottomNavHeight + 14,
+    left: 0,
+    pointerEvents: "box-none",
+    position: Platform.OS === "web" ? ("fixed" as "absolute") : "absolute",
+    right: 0,
+    zIndex: 1001,
+  },
+  epaperExportButton: {
+    alignItems: "center",
+    backgroundColor: "#303033",
+    borderRadius: 999,
+    elevation: 10,
+    justifyContent: "center",
+    minHeight: 48,
+    minWidth: 196,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    shadowColor: "#000000",
+    shadowOffset: { height: 10, width: 0 },
+    shadowOpacity: 0.34,
+    shadowRadius: 18,
+  },
+  epaperExportButtonDisabled: {
+    opacity: 0.62,
+  },
+  epaperExportButtonHidden: {
+    opacity: 0,
+    transform: [{ translateY: 18 }, { scale: 0.96 }],
+  },
+  epaperExportButtonPressed: {
+    opacity: 0.88,
+    transform: [{ translateY: 2 }, { scale: 0.985 }],
+  },
+  epaperExportContent: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "center",
+  },
+  epaperExportText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "900",
+    letterSpacing: 0.6,
   },
 });

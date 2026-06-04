@@ -1,17 +1,17 @@
 import { Image } from "expo-image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Animated, Easing, StyleSheet, useColorScheme, View } from "react-native";
 
 export function AnimatedLaunch() {
   const scheme = useColorScheme();
   const dark = scheme !== "light";
   const [visible, setVisible] = useState(true);
-  const containerOpacity = useRef(new Animated.Value(1)).current;
-  const markScale = useRef(new Animated.Value(0.86)).current;
-  const markOpacity = useRef(new Animated.Value(0)).current;
-  const wordmarkOpacity = useRef(new Animated.Value(0)).current;
-  const wordmarkY = useRef(new Animated.Value(14)).current;
-  const lineScale = useRef(new Animated.Value(0)).current;
+  const [containerOpacity] = useState(() => new Animated.Value(1));
+  const [markScale] = useState(() => new Animated.Value(0.86));
+  const [markOpacity] = useState(() => new Animated.Value(0));
+  const [wordmarkOpacity] = useState(() => new Animated.Value(0));
+  const [wordmarkY] = useState(() => new Animated.Value(14));
+  const [lineScale] = useState(() => new Animated.Value(0));
 
   const assets = useMemo(
     () => ({

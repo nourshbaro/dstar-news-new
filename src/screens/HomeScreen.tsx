@@ -5,7 +5,7 @@ import { ArticleRow, CompactStory, FeatureCard, LeadStory, TickerStory } from "@
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import { WpCategory, WpPost } from "@/types/wordpress";
 import { stripHtml } from "@/utils/content";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Easing, ScrollView, StyleSheet, View } from "react-native";
 
 export function HomeScreen({
@@ -35,7 +35,7 @@ export function HomeScreen({
   const breakingBriefs = feed.slice(1 + topCount, 6 + topCount);
   const watchList = feed.slice(6 + topCount, 12 + topCount);
   const latestBriefing = feed.slice(12 + topCount, 18 + topCount);
-  const pageProgress = useRef(new Animated.Value(1)).current;
+  const [pageProgress] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (isCategoryLoading) {

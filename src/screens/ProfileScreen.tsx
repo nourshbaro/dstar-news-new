@@ -19,10 +19,6 @@ export function ProfileScreen({
   themeName: ThemeName;
 }) {
   const nextTheme = themeName === "dark" ? "Light" : "Dark";
-  const logoSource =
-    theme.name === "dark"
-      ? require("../../assets/images/abyad-01.png")
-      : require("../../assets/images/aswad-01.png");
 
   return (
     <View>

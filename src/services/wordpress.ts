@@ -1,6 +1,6 @@
 import { APP_API_URL, WORDPRESS_API_URL } from "@/constants/config";
 import { PlaylistResponse } from "@/types/tv";
-import { WpCategory, WpPost } from "@/types/wordpress";
+import { WpCategory, WpEpaperDatesResponse, WpEpaperEdition, WpPost } from "@/types/wordpress";
 
 async function getJson<T>(baseUrl: string, path: string): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`);
@@ -38,6 +38,14 @@ export function fetchPostsByDate(date: Date, limit = 24) {
     WORDPRESS_API_URL,
     `/posts?_embed=1&per_page=${limit}&after=${after.toISOString()}&before=${before.toISOString()}`,
   );
+}
+
+export function fetchEpaperDates() {
+  return getJson<WpEpaperDatesResponse>(APP_API_URL, "/epaper/dates");
+}
+
+export function fetchEpaperEdition(date: string) {
+  return getJson<WpEpaperEdition>(APP_API_URL, `/epaper?date=${encodeURIComponent(date)}`);
 }
 
 export function fetchPlaylist(pageToken?: string | null) {

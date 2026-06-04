@@ -42,3 +42,15 @@ export type WpPost = {
     "wp:term"?: WpTerm[][];
   };
 };
+
+export type WpEpaperDatesResponse = {
+  dates: string[];
+};
+
+export type WpEpaperEdition = {
+  date: string;
+  found: boolean;
+  count: number;
+  title: string;
+  html: string;
+};

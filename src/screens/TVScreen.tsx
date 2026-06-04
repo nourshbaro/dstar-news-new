@@ -73,7 +73,6 @@ export function TVWatchScreen({
   refreshing?: boolean;
   video: TvVideo;
 }) {
-  const youtubeUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
   const responsive = useResponsiveLayout();
   const isWideWatch = responsive.width >= 900 && responsive.isLandscape;
 

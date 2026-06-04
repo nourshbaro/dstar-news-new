@@ -1,6 +1,6 @@
 import { AppTheme } from "@/constants/theme";
 import { formatEditionDate, sameCalendarDay } from "@/utils/content";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SerifText } from "./Themed";
 
@@ -11,11 +11,15 @@ const months = Array.from({ length: 12 }, (_, month) =>
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function EditionDatePicker({
+  availableDates,
+  loading,
   onClearDate,
   onSelectDate,
   selectedDate,
   theme,
 }: {
+  availableDates?: string[];
+  loading?: boolean;
   onClearDate: () => void;
   onSelectDate: (date: Date) => void;
   selectedDate: Date | null;
@@ -23,19 +27,26 @@ export function EditionDatePicker({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(
-    () => monthStart(selectedDate ?? new Date()),
+    () => monthStart(selectedDate ?? parseEditionDate(availableDates?.[0]) ?? new Date()),
   );
 
-  useEffect(() => {
-    if (selectedDate) {
-      setVisibleMonth(monthStart(selectedDate));
-    }
-  }, [selectedDate]);
+  const availableDateSet = useMemo(() => new Set(availableDates), [availableDates]);
 
   const yearOptions = useMemo(() => {
+    const availableYears = Array.from(
+      new Set(
+        (availableDates ?? [])
+          .map((date) => parseEditionDate(date)?.getFullYear())
+          .filter((year): year is number => typeof year === "number"),
+      ),
+    );
+    if (availableYears.length) {
+      return availableYears.sort((left, right) => right - left);
+    }
+
     const currentYear = new Date().getFullYear();
     return Array.from({ length: 8 }, (_, index) => currentYear - index);
-  }, []);
+  }, [availableDates]);
 
   const dayCells = useMemo(() => {
     const year = visibleMonth.getFullYear();
@@ -67,13 +78,17 @@ export function EditionDatePicker({
     setVisibleMonth((current) => new Date(current.getFullYear(), month, 1));
   };
 
+  const hasAvailableDates = !availableDates || availableDates.length > 0;
+  const isDateAvailable = (date: Date) =>
+    !availableDates || availableDateSet.has(toEditionDateString(date));
+
   return (
     <View style={[styles.shell, { backgroundColor: theme.bg, borderBottomColor: theme.line }]}>
       <View style={[styles.compactBar, { backgroundColor: theme.panel, borderColor: theme.line }]}>
         <Pressable onPress={() => setExpanded((current) => !current)} style={styles.dateButton}>
           {/* <Text style={[styles.compactLabel, { color: theme.faint }]}>Selected edition</Text> */}
           <SerifText style={[styles.compactDate, { color: theme.text }]}>
-            {selectedDate ? formatEditionDate(selectedDate) : "No date selected"}
+            {loading ? "Loading editions..." : selectedDate ? formatEditionDate(selectedDate) : "Choose an edition"}
           </SerifText>
         </Pressable>
         <View style={styles.actionRow}>
@@ -113,7 +128,11 @@ export function EditionDatePicker({
                 {new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(visibleMonth)}
               </SerifText>
               <Text style={[styles.selected, { color: theme.muted }]}>
-                {selectedDate ? `Selected: ${formatEditionDate(selectedDate)}` : "No date selected"}
+                {selectedDate
+                  ? `Selected: ${formatEditionDate(selectedDate)}`
+                  : hasAvailableDates
+                    ? "Select an available issue date"
+                    : "No editions available"}
               </Text>
             </View>
             <Pressable
@@ -174,9 +193,10 @@ export function EditionDatePicker({
             ))}
             {dayCells.map((date, index) => {
               const active = date && selectedDate ? sameCalendarDay(date, selectedDate) : false;
+              const disabled = !date || !isDateAvailable(date);
               return (
                 <Pressable
-                  disabled={!date}
+                  disabled={disabled}
                   key={`${date?.toISOString() ?? "empty"}-${index}`}
                   onPress={() => {
                     if (date) {
@@ -188,9 +208,15 @@ export function EditionDatePicker({
                     styles.dayCell,
                     { borderColor: active ? theme.accent : theme.line },
                     active && { backgroundColor: theme.accent },
+                    disabled && styles.disabledDayCell,
                   ]}
                 >
-                  <Text style={[styles.dayText, { color: active ? theme.accentText : theme.text }]}>
+                  <Text
+                    style={[
+                      styles.dayText,
+                      { color: active ? theme.accentText : disabled ? theme.faint : theme.text },
+                    ]}
+                  >
                     {date ? date.getDate() : ""}
                   </Text>
                 </Pressable>
@@ -205,6 +231,27 @@ export function EditionDatePicker({
 
 function monthStart(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function parseEditionDate(value?: string) {
+  if (!value) {
+    return null;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) {
+    return null;
+  }
+
+  return new Date(year, month - 1, day);
+}
+
+function toEditionDateString(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
 }
 
 const styles = StyleSheet.create({
@@ -353,5 +400,8 @@ const styles = StyleSheet.create({
   dayText: {
     fontSize: 13,
     fontWeight: "900",
+  },
+  disabledDayCell: {
+    opacity: 0.38,
   },
 });

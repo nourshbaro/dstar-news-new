@@ -28,12 +28,21 @@ export function BottomNav({
         {navItems.map((item) => {
           const active = activeTab === item.key;
           const color = active ? theme.accent : theme.faint;
+          const selectTab = () => onChange(item.key);
           return (
             <Pressable
+              {...(Platform.OS === "web"
+                ? ({
+                    onClick: selectTab,
+                    onMouseDown: selectTab,
+                    onPointerDown: selectTab,
+                    onTouchStart: selectTab,
+                  } as object)
+                : {})}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               key={item.key}
-              onPress={() => onChange(item.key)}
+              onPress={selectTab}
               style={styles.item}
             >
               <View style={styles.iconSlot}>

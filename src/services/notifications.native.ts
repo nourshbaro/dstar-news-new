@@ -1,4 +1,5 @@
 import { ONESIGNAL_APP_ID } from "@/constants/config";
+import { extractPostIdFromUrl, parsePostId } from "@/utils/deepLinks";
 import type { NotificationClickEvent } from "react-native-onesignal";
 
 let initialized = false;
@@ -111,6 +112,9 @@ function extractPostId(event: unknown) {
     additionalData.postUrl,
     additionalData.article_url,
     additionalData.articleUrl,
+    additionalData.path,
+    additionalData.deep_link,
+    additionalData.deepLink,
   ]);
 }
 
@@ -133,24 +137,11 @@ function firstIdFromUrl(values: unknown[]) {
       continue;
     }
 
-    const match = value.match(/[?&](?:p|id|post|post_id)=([0-9]+)/i) ?? value.match(/\/posts\/([0-9]+)/i);
-    const postId = parsePostId(match?.[1]);
+    const postId = extractPostIdFromUrl(value);
 
     if (postId) {
       return postId;
     }
-  }
-
-  return null;
-}
-
-function parsePostId(value: unknown) {
-  if (typeof value === "number" && Number.isInteger(value) && value > 0) {
-    return value;
-  }
-
-  if (typeof value === "string" && /^[0-9]+$/.test(value.trim())) {
-    return Number(value);
   }
 
   return null;
