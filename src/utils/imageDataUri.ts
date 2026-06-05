@@ -1,3 +1,4 @@
+import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
 
@@ -63,9 +64,17 @@ export async function inlineDocumentImages(document: Document) {
   );
 }
 
-export async function imageSourceToDataUri(src: string) {
+export async function assetToDataUri(asset: Asset) {
+  const downloadedAsset = await asset.downloadAsync();
+  const src = downloadedAsset.localUri ?? downloadedAsset.uri ?? asset.localUri ?? asset.uri;
+  const mimeType = mimeTypeFromAsset(downloadedAsset);
+
+  return (await imageSourceToDataUri(src, mimeType)) ?? src;
+}
+
+export async function imageSourceToDataUri(src: string, explicitMimeType = "") {
   if (Platform.OS !== "web") {
-    return nativeImageSourceToDataUri(src);
+    return nativeImageSourceToDataUri(src, explicitMimeType);
   }
 
   const normalizedSrc = normalizeImageSource(src);
@@ -96,14 +105,14 @@ async function webImageSourceToDataUri(src: string) {
   }
 }
 
-async function nativeImageSourceToDataUri(src: string) {
+async function nativeImageSourceToDataUri(src: string, explicitMimeType = "") {
   try {
     const normalizedSrc = normalizeImageSource(src);
 
     if (/^file:\/\//i.test(normalizedSrc)) {
       const file = new File(normalizedSrc);
       const base64 = await file.base64();
-      return `data:${mimeTypeFromSource(normalizedSrc, file.name, file.type)};base64,${base64}`;
+      return `data:${mimeTypeFromSource(normalizedSrc, file.name, explicitMimeType || file.type)};base64,${base64}`;
     }
 
     if (!/^https?:\/\//i.test(normalizedSrc)) {
@@ -118,7 +127,7 @@ async function nativeImageSourceToDataUri(src: string) {
 
     const bytes = await response.bytes();
     const contentType = response.headers.get("content-type") ?? "";
-    return `data:${mimeTypeFromSource(normalizedSrc, normalizedSrc, contentType)};base64,${bytesToBase64(bytes)}`;
+    return `data:${mimeTypeFromSource(normalizedSrc, normalizedSrc, explicitMimeType || contentType)};base64,${bytesToBase64(bytes)}`;
   } catch {
     return null;
   }
@@ -162,6 +171,10 @@ function mimeTypeFromSource(src: string, fileName = src, explicitType = "") {
     default:
       return "image/jpeg";
   }
+}
+
+function mimeTypeFromAsset(asset: Asset) {
+  return mimeTypeFromSource(asset.uri, `${asset.name}.${asset.type}`);
 }
 
 function normalizeImageSource(src: string) {

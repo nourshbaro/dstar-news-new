@@ -1,7 +1,7 @@
 import { EmptyState, LoadingState } from "@/components/StatusStates";
 import { AppTheme } from "@/constants/theme";
 import { WpEpaperEdition } from "@/types/wordpress";
-import { imageSourceToDataUri } from "@/utils/imageDataUri";
+import { assetToDataUri } from "@/utils/imageDataUri";
 import { Asset } from "expo-asset";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -28,9 +28,8 @@ export function EpaperScreen({
 
     async function loadMastheadLogo() {
       try {
-        await mastheadLogo.downloadAsync();
-        const dataUri = await imageSourceToDataUri(mastheadLogo.localUri ?? mastheadLogo.uri);
-        if (mounted && dataUri) {
+        const dataUri = await assetToDataUri(mastheadLogo);
+        if (mounted) {
           setMastheadLogoSrc(dataUri);
         }
       } catch {

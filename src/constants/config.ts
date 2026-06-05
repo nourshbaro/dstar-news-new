@@ -1,4 +1,4 @@
-const FALLBACK_BASE_URL = "https://dstar.news";
+const FALLBACK_BASE_URL = process.env.EXPO_PUBLIC_DSTAR_BASE_URL?? ""
 
 function normalizeUrl(url?: string) {
   if (!url || url === "undefined" || url === "null") {

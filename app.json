@@ -3,7 +3,7 @@
     "owner": "jasquare",
     "name": "DStar News",
     "slug": "dstar-news",
-    "version": "2.0.2",
+    "version": "2.0.3",
     "orientation": "default",
     "icon": "./assets/images/android-dark.png",
     "scheme": "dstarnews",
@@ -71,7 +71,14 @@
         }
       ],
       "expo-sharing",
-      "expo-asset"
+      [
+        "expo-asset",
+        {
+          "assets": [
+            "./assets/images/aswad-01.png"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

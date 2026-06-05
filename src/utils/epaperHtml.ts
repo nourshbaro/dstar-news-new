@@ -285,6 +285,18 @@ export function enhanceEpaperHtml(html: string, logoSrc?: string) {
         grid-column: 2 / 4;
       }
 
+      article:first-of-type > .hero,
+      article:first-of-type > img {
+        aspect-ratio: 16 / 9;
+        float: none !important;
+        grid-column: 2 / 4;
+        margin: 0 0 14px !important;
+        max-height: 420px;
+        max-width: 100%;
+        object-fit: cover;
+        width: 100%;
+      }
+
       @media (min-width: 660px) {
         .body {
           column-count: 3;
@@ -319,9 +331,11 @@ export function enhanceEpaperHtml(html: string, logoSrc?: string) {
 
         article:first-of-type .hero,
         article:first-of-type > img {
-          max-height: 390px;
-          max-width: 52%;
-          width: 52%;
+          aspect-ratio: 16 / 9;
+          float: none !important;
+          max-height: 420px;
+          max-width: 100%;
+          width: 100%;
         }
 
         .body > .hero,
@@ -336,11 +350,14 @@ export function enhanceEpaperHtml(html: string, logoSrc?: string) {
 
         article:first-of-type .body > .hero,
         article:first-of-type .body > img {
-          float: right !important;
-          margin: 2px 0 14px 18px !important;
-          max-height: 390px;
-          max-width: 52% !important;
-          width: 52% !important;
+          aspect-ratio: 16 / 9;
+          break-inside: avoid;
+          column-span: all;
+          float: none !important;
+          margin: 0 0 14px !important;
+          max-height: 420px;
+          max-width: 100% !important;
+          width: 100% !important;
         }
 
         article:nth-of-type(2n) .body > .hero,
@@ -448,8 +465,8 @@ export function enhanceEpaperHtml(html: string, logoSrc?: string) {
 
       article:first-of-type .hero,
       article:first-of-type > img {
-        max-width: 52%;
-        width: 52%;
+        max-width: 100%;
+        width: 100%;
       }
 
       @page {
@@ -514,6 +531,20 @@ export function enhanceEpaperHtml(html: string, logoSrc?: string) {
           width: 34% !important;
         }
 
+        article:first-of-type > .hero,
+        article:first-of-type > img,
+        article:first-of-type .body > .hero,
+        article:first-of-type .body > img {
+          aspect-ratio: 16 / 9;
+          column-span: all;
+          float: none !important;
+          margin: 0 0 14px !important;
+          max-height: 260px;
+          max-width: 100% !important;
+          object-fit: cover;
+          width: 100% !important;
+        }
+
         .headline {
           font-size: 26px !important;
         }
@@ -567,7 +598,7 @@ function wrapPaperPage(html: string) {
 
 function reflowLeadImages(html: string) {
   return html.replace(
-    /(<img\b[^>]*\bclass=(["'])[^"']*\bhero\b[^"']*\2[^>]*>\s*)<div class="body">([\s\S]*?<p[^>]*>[\s\S]*?<\/p>)/g,
+    /(<img\b[^>]*\bclass=(["'])[^"']*\bhero\b[^"']*\2[^>]*>\s*)<div class="body">(\s*<p[^>]*>[\s\S]*?<\/p>)/g,
     '<div class="body">$3$1',
   );
 }
