@@ -37,11 +37,14 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function Index() {
   const { theme, themeName, toggleTheme } = useThemePreference();
   const responsive = useResponsiveLayout();
+  const insets = useSafeAreaInsets();
+  const bottomNavOffset = Platform.OS === "web" ? 14 : Math.max(14, insets.bottom + 8);
+  const bottomNavSpace = layout.bottomNavHeight + bottomNavOffset + 16;
   const [activeTab, setActiveTab] = useState<TabKey>("home");
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -217,7 +220,10 @@ export default function Index() {
         <ScrollView
           contentContainerStyle={[
             styles.content,
-            { paddingHorizontal: responsive.contentPadding },
+            {
+              paddingBottom: bottomNavSpace,
+              paddingHorizontal: responsive.contentPadding,
+            },
           ]}
           refreshControl={
             <RefreshControl
@@ -342,7 +348,10 @@ export default function Index() {
 
       </View>
       {activeTab === "epaper" && epaper.edition?.found && epaper.edition.html ? (
-        <View pointerEvents={epaper.scrolling ? "none" : "box-none"} style={styles.epaperExportWrap}>
+        <View
+          pointerEvents={epaper.scrolling ? "none" : "box-none"}
+          style={[styles.epaperExportWrap, { bottom: layout.bottomNavHeight + bottomNavOffset + 8 }]}
+        >
           <Pressable
             accessibilityLabel={Platform.OS === "web" ? "Save e-paper as PDF" : "Download e-paper PDF"}
             accessibilityRole="button"
@@ -375,6 +384,7 @@ export default function Index() {
       ) : null}
       <BottomNav
         activeTab={activeTab}
+        bottomOffset={bottomNavOffset}
         maxWidth={responsive.contentMaxWidth - responsive.contentPadding * 2}
         onChange={changeTab}
         theme={theme}
@@ -407,12 +417,9 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
   },
-  content: {
-    paddingBottom: layout.bottomNavHeight + 28,
-  },
+  content: {},
   epaperExportWrap: {
     alignItems: "center",
-    bottom: layout.bottomNavHeight + 14,
     left: 0,
     pointerEvents: "box-none",
     position: Platform.OS === "web" ? ("fixed" as "absolute") : "absolute",

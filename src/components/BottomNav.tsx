@@ -4,17 +4,19 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 export function BottomNav({
   activeTab,
+  bottomOffset,
   maxWidth,
   onChange,
   theme,
 }: {
   activeTab: TabKey;
+  bottomOffset: number;
   maxWidth: number;
   onChange: (tab: TabKey) => void;
   theme: AppTheme;
 }) {
   return (
-    <View pointerEvents="box-none" style={styles.wrapper}>
+    <View pointerEvents="box-none" style={[styles.wrapper, { bottom: bottomOffset }]}>
       <View
         style={[
           styles.nav,
@@ -74,7 +76,6 @@ function ProfileNavIcon({ color }: { color: string }) {
 
 const styles = StyleSheet.create({
   wrapper: {
-    bottom: 14,
     left: 0,
     pointerEvents: "box-none",
     position: Platform.OS === "web" ? ("fixed" as "absolute") : "absolute",
