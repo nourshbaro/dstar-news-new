@@ -1,9 +1,19 @@
 import { WpPost } from "@/types/wordpress";
 
-export type ArticleBlock = {
+export type TextArticleBlock = {
   text: string;
   type: "heading" | "paragraph";
 };
+
+export type ImageArticleBlock = {
+  alt?: string;
+  aspectRatio?: number;
+  caption?: string;
+  source: string;
+  type: "image";
+};
+
+export type ArticleBlock = TextArticleBlock | ImageArticleBlock;
 
 export function stripHtml(value?: string) {
   return decodeEntities((value ?? "").replace(/<[^>]+>/g, " "))
@@ -103,7 +113,10 @@ export function postExcerpt(
 export function postBody(post?: WpPost) {
   const blocks = postArticleBlocks(post);
   if (blocks.length) {
-    return blocks.map((block) => block.text).join("\n\n");
+    return blocks
+      .filter((block) => block.type !== "image")
+      .map((block) => block.text)
+      .join("\n\n");
   }
 
   return stripHtml(post?.excerpt.rendered);
@@ -112,19 +125,30 @@ export function postBody(post?: WpPost) {
 export function postArticleBlocks(post?: WpPost): ArticleBlock[] {
   const rawContent = removeTableOfContents(post?.content?.rendered ?? "");
   const content = removeSubtitleParagraph(rawContent, postSubtitle(post), hasExplicitSubtitle(post));
-  const blocks = Array.from(content.matchAll(/<(h[2-4]|p)\b[^>]*>([\s\S]*?)<\/\1>/gi))
-    .map((match) => {
-      const tag = match[1].toLowerCase();
-      const text = stripHtml(match[2]);
+  const blocks = Array.from(content.matchAll(/<(h[2-4]|p|figure)\b[^>]*>([\s\S]*?)<\/\1>|<img\b[^>]*>/gi))
+    .flatMap((match) => {
+      const tag = match[1]?.toLowerCase();
+      const html = match[0];
 
-      if (!text || isTableOfContentsText(text)) {
-        return null;
+      if (tag === "figure" || !tag) {
+        const imageBlock = imageBlockFromHtml(html);
+        return imageBlock ? [imageBlock] : [];
       }
 
-      return {
-        text,
-        type: tag.startsWith("h") ? "heading" : "paragraph",
-      } satisfies ArticleBlock;
+      const images = imageBlocksFromHtml(match[2]);
+      const text = stripHtml(removeImages(match[2]));
+
+      if (!text || isTableOfContentsText(text)) {
+        return images;
+      }
+
+      return [
+        ...images,
+        {
+          text,
+          type: tag.startsWith("h") ? "heading" : "paragraph",
+        } satisfies ArticleBlock,
+      ];
     })
     .filter((block): block is ArticleBlock => Boolean(block));
 
@@ -204,4 +228,44 @@ function removeSubtitleParagraph(html: string, subtitle: string, hasExplicit: bo
 
 function isTableOfContentsText(text: string) {
   return text === "Table of Contents" || text === "Toggle";
+}
+
+function imageBlocksFromHtml(html: string) {
+  return Array.from(html.matchAll(/<img\b[^>]*>/gi))
+    .map((match) => imageBlockFromHtml(match[0]))
+    .filter((block): block is ImageArticleBlock => Boolean(block));
+}
+
+function imageBlockFromHtml(html: string): ImageArticleBlock | null {
+  const image = html.match(/<img\b[^>]*>/i)?.[0];
+  if (!image) {
+    return null;
+  }
+
+  const source = imageAttribute(image, "src");
+  if (!source) {
+    return null;
+  }
+
+  const width = Number(imageAttribute(image, "width"));
+  const height = Number(imageAttribute(image, "height"));
+  const caption = stripHtml(html.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i)?.[1]);
+  const aspectRatio = width > 0 && height > 0 ? width / height : undefined;
+
+  return {
+    alt: stripHtml(imageAttribute(image, "alt")),
+    aspectRatio,
+    caption: caption || undefined,
+    source: decodeEntities(source),
+    type: "image",
+  };
+}
+
+function imageAttribute(html: string, attribute: string) {
+  const pattern = new RegExp(`${attribute}\\s*=\\s*(["'])([\\s\\S]*?)\\1`, "i");
+  return decodeEntities(html.match(pattern)?.[2] ?? "");
+}
+
+function removeImages(html: string) {
+  return html.replace(/<img\b[^>]*>/gi, "");
 }

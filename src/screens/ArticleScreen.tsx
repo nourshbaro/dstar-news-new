@@ -103,17 +103,45 @@ export function ArticleScreen({
           ) : null}
           {author ? <Text style={[styles.byline, { color: theme.muted }]}>By {author}</Text> : null}
           <View style={styles.articleBlocks}>
-            {articleBlocks.map((block, index) =>
-              block.type === "heading" ? (
+            {articleBlocks.map((block, index) => {
+              if (block.type === "heading") {
+                return (
                 <SerifText key={`${block.type}-${index}`} style={[styles.articleHeading, { color: theme.text }]}>
                   {block.text}
                 </SerifText>
-              ) : (
+                );
+              }
+
+              if (block.type === "image") {
+                return (
+                  <View key={`${block.type}-${block.source}-${index}`} style={styles.inlineImageBlock}>
+                    <Image
+                      accessibilityLabel={block.alt || postTitle(post)}
+                      cachePolicy="memory-disk"
+                      contentFit="cover"
+                      source={block.source}
+                      style={[
+                        styles.inlineImage,
+                        {
+                          aspectRatio: block.aspectRatio ?? 4 / 3,
+                          backgroundColor: theme.imageBg,
+                        },
+                      ]}
+                      transition={250}
+                    />
+                    {block.caption ? (
+                      <Text style={[styles.caption, { color: theme.muted }]}>{block.caption}</Text>
+                    ) : null}
+                  </View>
+                );
+              }
+
+              return (
                 <Text key={`${block.type}-${index}`} style={[styles.article, { color: theme.text }]}>
                   {block.text}
                 </Text>
-              ),
-            )}
+              );
+            })}
           </View>
         </View>
       ) : null}
@@ -200,6 +228,19 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 27,
     marginTop: 10,
+  },
+  inlineImageBlock: {
+    marginTop: 18,
+  },
+  inlineImage: {
+    borderRadius: 8,
+    width: "100%",
+  },
+  caption: {
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 18,
+    marginTop: 8,
   },
   articleHeading: {
     fontSize: 24,
