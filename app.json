@@ -78,7 +78,8 @@
             "./assets/images/aswad-01.png"
           ]
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
