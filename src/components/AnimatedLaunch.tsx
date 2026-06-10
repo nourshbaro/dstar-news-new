@@ -16,8 +16,8 @@ export function AnimatedLaunch() {
   const assets = useMemo(
     () => ({
       mark: dark
-        ? require("../../assets/images/abyad-03.png")
-        : require("../../assets/images/logo-01.png"),
+        ? require("../../assets/images/abyad.png")
+        : require("../../assets/images/aswad.png"),
       wordmark: dark
         ? require("../../assets/images/abyad-01.png")
         : require("../../assets/images/aswad-01.png"),
@@ -94,11 +94,19 @@ export function AnimatedLaunch() {
       ]}
     >
       <View style={styles.center}>
-        {dark ? (
+        {/**dark ? (
           <Animated.View style={[styles.glowWrap, { opacity: markOpacity, transform: [{ scale: markScale }] }]}>
             <Image contentFit="contain" source={assets.glow} style={styles.glow} />
           </Animated.View>
-        ) : null}
+        ) : null**/}
+
+        {/* {dark ? (
+          <Animated.View style={[styles.glowWrap, { opacity: markOpacity, transform: [{ scale: markScale }] }]}>
+            <Image contentFit="contain" source={assets.glow} style={styles.glow} />
+          </Animated.View>
+        ) : <Animated.View style={[styles.glowWrap, { opacity: markOpacity, transform: [{ scale: markScale }] }]}>
+          <Image contentFit="contain" source={assets.glow} style={styles.glow} />
+        </Animated.View>} */}
 
         <Animated.View style={{ opacity: markOpacity, transform: [{ scale: markScale }] }}>
           <Image contentFit="contain" source={assets.mark} style={styles.mark} />
