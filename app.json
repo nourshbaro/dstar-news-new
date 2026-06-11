@@ -3,7 +3,7 @@
     "owner": "jasquare",
     "name": "DStar News",
     "slug": "dstar-news",
-    "version": "2.0.6",
+    "version": "2.0.8",
     "orientation": "default",
     "icon": "./assets/images/android-dark.png",
     "scheme": "dstarnews",
@@ -50,10 +50,10 @@
         {
           "mode": "production",
           "smallIcons": [
-            "./assets/images/notification-small.png"
+            "./assets/images/abyad-05.png"
           ],
           "largeIcons": [
-            "./assets/images/notification-large.png"
+            "./assets/images/abyad-02.png"
           ],
           "smallIconAccentColor": "#000000"
         }
