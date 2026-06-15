@@ -1,6 +1,6 @@
 import { EmptyState, LoadingState } from "@/components/StatusStates";
 import { SerifText } from "@/components/Themed";
-import YouTubePlayer from "@/components/YouTubePlayer.dom";
+import YouTubePlayer from "@/components/YouTubePlayer";
 import { AppTheme } from "@/constants/theme";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import { TvVideo } from "@/types/tv";
@@ -114,11 +114,7 @@ export function TVWatchScreen({
           <View style={styles.playerColumn}>
             <View style={[styles.playerShell, { backgroundColor: theme.imageBg, borderColor: theme.line }]}>
               <YouTubePlayer
-                dom={{
-                  allowsFullscreenVideo: true,
-                  scrollEnabled: false,
-                  style: styles.player,
-                }}
+                style={styles.player}
                 title={video.title}
                 videoId={video.videoId}
               />
