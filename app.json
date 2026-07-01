@@ -3,14 +3,14 @@
     "owner": "jasquare",
     "name": "DStar News",
     "slug": "dstar-news",
-    "version": "2.0.8",
+    "version": "2.1.0",
     "orientation": "default",
-    "icon": "./assets/images/android-dark.png",
+    "icon": "./assets/images/ios-icon-1024.png",
     "scheme": "dstarnews",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.dstarnews.app",
-      "icon": "./assets/images/ios-dark.png",
+      "icon": "./assets/images/ios-icon-1024.png",
       "infoPlist": {
         "UIBackgroundModes": [
           "remote-notification"

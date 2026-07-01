@@ -86,11 +86,12 @@ export function postSubtitle(post?: WpPost) {
   const explicitSubtitle =
     typeof post?.subtitle === "string" ? post.subtitle : post?.subtitle?.rendered;
   const subtitle = stripHtml(explicitSubtitle ?? post?.acf?.subtitle);
-  if (subtitle) {
+  if (subtitle && !isTableOfContentsText(subtitle)) {
     return subtitle;
   }
 
-  return stripHtml(firstParagraph(post?.content?.rendered));
+  const fallbackSubtitle = stripHtml(firstParagraph(post?.content?.rendered));
+  return isTableOfContentsText(fallbackSubtitle) ? "" : fallbackSubtitle;
 }
 
 export function postExcerpt(
