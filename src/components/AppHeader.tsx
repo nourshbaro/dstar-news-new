@@ -21,7 +21,7 @@ export function AppHeader({
         <Text style={[styles.section, { color: theme.muted }]}>{section}</Text>
       </View>
 
-      <Text style={[styles.edition, { color: theme.accent }]}>Lebanon & World</Text>
+      <Text style={[styles.edition, { color: theme.accent }]}>Middle East & World</Text>
       <Image
         accessibilityLabel="The Digital Star News"
         contentFit="contain"
@@ -29,7 +29,7 @@ export function AppHeader({
         style={styles.logo}
       />
       <Text style={[styles.dateline, { color: theme.muted }]}>
-        {formatDate(new Date().toISOString())} | Lebanon & World
+        {formatDate(new Date().toISOString())} | Middle East & World
       </Text>
       <View style={[styles.rule, { backgroundColor: theme.accent }]} />
     </View>
